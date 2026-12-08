@@ -190,7 +190,8 @@ from .aggregation import AGGREGATIONS
 from .seeded import SEEDED
 from .tables import TABLE_OPS
 from .science import MATH_OPS
-REGISTRY=build_registry(CORE+TRANSFORMS+AGGREGATIONS+SEEDED+TABLE_OPS+MATH_OPS)
+from .analysis_nodes import ANALYSIS_OPS
+REGISTRY=build_registry(CORE+TRANSFORMS+AGGREGATIONS+SEEDED+TABLE_OPS+MATH_OPS+ANALYSIS_OPS)
 
 def resolve(node):
     spec=REGISTRY.get(node.operation_id)

@@ -21,3 +21,21 @@ def normal_schema(p,i):
 def normal(p,i,seed):
     return {"values":Value(normal_schema(p,i)["values"],generator(seed).normal(p.mean,p.std,p.count))}
 SEEDED=(OperationSpec("random.normal","1",NormalParams,(),(ARRAY_PORT,),normal_schema,normal,seed_policy="required"),)
+
+
+class UniformParams(Params):
+    count: int=Field(ge=1,le=1_000_000)
+    low: float=0.0
+    high: float=1.0
+    unit: str="1"
+    quantity_kind: str="dimensionless"
+    @model_validator(mode="after")
+    def valid(self):
+        import math
+        validate_unit(self.unit,self.quantity_kind)
+        if not self.low<self.high or not math.isfinite(self.high-self.low):
+            raise ValueError("invalid uniform interval")
+        return self
+def uniform(p,i,seed):
+    return {"values":Value(normal_schema(p,i)["values"],generator(seed).uniform(p.low,p.high,p.count))}
+SEEDED=SEEDED+(OperationSpec("random.uniform","1",UniformParams,(),(ARRAY_PORT,),normal_schema,uniform,seed_policy="required"),)
