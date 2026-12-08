@@ -10,9 +10,9 @@ from aetherworkflow.planner import Settings
 ws=Workspace.open("my-project")
 workflow, layout=build("EX01",ws.store)
 revision=ws.save(workflow,layout)
-plan=ws.compile(revision.id,settings=Settings(cache="off"),root_seed=2026)
+plan=ws.compile(revision.id,settings=Settings(cache="off"),root_seed=42)
 run=ws.run(plan)
 print(run.status,ws.read(run.output("D","value")))
 ```
 
-All input data are synthetic. EX05 preserves exact CSV bytes; opening it registers the input artifact but does not execute. EX14 intentionally fails validation. EX15 requires changing a parameter and running again. EX16 is a real cancellation and recovery exercise, and EX17 is a ZIP export, verify and no-cache replay exercise. EX09 uses root seed 2026. See the master specification for mathematical references and scientific restrictions.
+All input data are synthetic. EX05 preserves exact CSV bytes; opening it registers the input artifact but does not execute. EX16 intentionally has a singular matrix branch and a blocked descendant. EX17 requires changing the three literal to four and running again. EX18 is a real interruption, recovery, ZIP export, verify and no-cache replay exercise. EX13 uses root seed 42. The master §7 specifies each fixture and its independent reference. See the master specification for mathematical references and scientific restrictions.
