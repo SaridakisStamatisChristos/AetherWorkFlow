@@ -15,7 +15,7 @@ TERMINAL=SUCCESS|{"failed","blocked","cancelled","interrupted","timed_out","reso
 SCHEMA_SQL="""
 CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, revision TEXT NOT NULL REFERENCES revisions(id), plan BLOB NOT NULL, mode TEXT NOT NULL, status TEXT NOT NULL, epoch INTEGER NOT NULL, cancel_requested INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logical_nodes(run_id TEXT NOT NULL REFERENCES runs(id), node_id TEXT NOT NULL, state TEXT NOT NULL, inputs BLOB NOT NULL, outputs BLOB NOT NULL, seed BLOB, cache_origin BLOB, diagnostic TEXT, PRIMARY KEY(run_id,node_id));
-CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT NOT NULL, epoch INTEGER NOT NULL, lease TEXT NOT NULL UNIQUE, status TEXT NOT NULL, seed BLOB, started TEXT NOT NULL, finished TEXT, elapsed REAL, diagnostic TEXT, FOREIGN KEY(run_id,node_id) REFERENCES logical_nodes(run_id,node_id));
+CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, run_id TEXT NOT NULL, node_id TEXT NOT NULL, epoch INTEGER NOT NULL, lease TEXT NOT NULL UNIQUE, status TEXT NOT NULL, seed BLOB, started TEXT NOT NULL, finished TEXT, elapsed REAL, diagnostic TEXT, worker_meta BLOB, FOREIGN KEY(run_id,node_id) REFERENCES logical_nodes(run_id,node_id));
 CREATE TABLE IF NOT EXISTS events(run_id TEXT NOT NULL REFERENCES runs(id), seq INTEGER NOT NULL, kind TEXT NOT NULL, node_id TEXT, attempt_id TEXT, utc TEXT NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(run_id,seq));
 CREATE INDEX IF NOT EXISTS attempts_by_run ON attempts(run_id,node_id);
 """
@@ -126,7 +126,7 @@ class RunLedger:
         if not r or r["attempt_status"]!="running" or r["node_state"]!="running" or r["run_status"]!="running" or r["cancel_requested"] or r["attempt_epoch"]!=a.epoch or r["run_epoch"]!=a.epoch or r["lease"]!=a.lease:
             raise IntegrityError("stale or inactive attempt")
 
-    def complete(self,a,node,inputs,outputs,elapsed):
+    def complete(self,a,node,inputs,outputs,elapsed,worker_meta=None):
         spec,p=resolve(node)
         expected=infer_outputs(spec,p,{k:v.schema_ for k,v in inputs.items()},complete=True)
         if set(outputs)!=set(expected):
@@ -150,17 +150,17 @@ class RunLedger:
             if existing!=canonical(_doc(inputs)):raise IntegrityError("attempt input identity drift")
             for port,ref in refs.items():self.store.register(c,ref,f"run:{a.run_id}:{a.node}:{a.id}:{port}")
             c.execute("UPDATE logical_nodes SET state='succeeded',outputs=?,diagnostic=NULL WHERE run_id=? AND node_id=?",(canonical(_doc(refs)),a.run_id,a.node))
-            c.execute("UPDATE attempts SET status='succeeded',finished=?,elapsed=? WHERE id=?",(now(),elapsed,a.id))
+            c.execute("UPDATE attempts SET status='succeeded',finished=?,elapsed=?,worker_meta=? WHERE id=?",(now(),elapsed,canonical(worker_meta or {}),a.id))
             self._event(c,a.run_id,"attempt_succeeded",a.node,a.id,{"state":"succeeded","outputs":{k:v.semantic_digest for k,v in refs.items()},"elapsed":elapsed})
         return refs
 
-    def fail(self,a,state,diagnostic,elapsed):
+    def fail(self,a,state,diagnostic,elapsed,worker_meta=None):
         if state not in {"failed","timed_out","resource_refused","interrupted"}:
             raise ValueError("invalid attempt failure state")
         diagnostic=str(diagnostic)[:4096]
         with self.store.transaction() as c:
             self._active(c,a)
-            c.execute("UPDATE attempts SET status=?,finished=?,elapsed=?,diagnostic=? WHERE id=?",(state,now(),elapsed,diagnostic,a.id))
+            c.execute("UPDATE attempts SET status=?,finished=?,elapsed=?,diagnostic=?,worker_meta=? WHERE id=?",(state,now(),elapsed,diagnostic,canonical(worker_meta or {}),a.id))
             c.execute("UPDATE logical_nodes SET state=?,diagnostic=?,outputs=? WHERE run_id=? AND node_id=?",(state,diagnostic,b"{}",a.run_id,a.node))
             self._event(c,a.run_id,"attempt_"+state,a.node,a.id,{"state":state,"diagnostic":diagnostic,"elapsed":elapsed})
 
@@ -197,6 +197,7 @@ class RunLedger:
             result["attempts"]=[]
             for a in c.execute("SELECT * FROM attempts WHERE run_id=? ORDER BY rowid",(run,)):
                 d=dict(a);d["seed"]=None if a["seed"] is None else loads(a["seed"])
+                d["worker_meta"]={} if a["worker_meta"] is None else loads(a["worker_meta"])
                 result["attempts"].append(d)
             result["events"]=[{"seq":e["seq"],"kind":e["kind"],"node":e["node_id"],"attempt":e["attempt_id"],"utc":e["utc"],"payload":loads(e["payload"])} for e in c.execute("SELECT * FROM events WHERE run_id=? ORDER BY seq",(run,))]
             c.commit()

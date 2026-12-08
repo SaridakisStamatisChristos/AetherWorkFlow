@@ -61,7 +61,7 @@ class Store:
                     _safe(p).mkdir(parents=True,exist_ok=True)
                 with self.connection() as c:
                     v=c.execute("PRAGMA user_version").fetchone()[0]
-                    if v not in (0,1,2):
+                    if v not in (0,1,2,3):
                         raise IntegrityError("unsupported database schema")
                     c.executescript("""
                     BEGIN IMMEDIATE;
@@ -72,7 +72,11 @@ class Store:
                     COMMIT;
                     """)
                     from .ledger import SCHEMA_SQL
-                    c.executescript("BEGIN IMMEDIATE;"+SCHEMA_SQL+"PRAGMA user_version=2; COMMIT;")
+                    c.executescript("BEGIN IMMEDIATE;"+SCHEMA_SQL+"COMMIT;")
+                    c.execute("BEGIN IMMEDIATE")
+                    if "worker_meta" not in {r[1] for r in c.execute("PRAGMA table_info(attempts)")}:
+                        c.execute("ALTER TABLE attempts ADD COLUMN worker_meta BLOB")
+                    c.execute("PRAGMA user_version=3");c.commit()
         elif not _safe(self.db).is_file():
             raise IntegrityError("project database missing")
 

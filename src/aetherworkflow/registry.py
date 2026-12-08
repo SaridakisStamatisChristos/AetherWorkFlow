@@ -187,7 +187,8 @@ def build_registry(specs):
 
 from .transforms import TRANSFORMS
 from .aggregation import AGGREGATIONS
-REGISTRY=build_registry(CORE+TRANSFORMS+AGGREGATIONS)
+from .seeded import SEEDED
+REGISTRY=build_registry(CORE+TRANSFORMS+AGGREGATIONS+SEEDED)
 
 def resolve(node):
     spec=REGISTRY.get(node.operation_id)
