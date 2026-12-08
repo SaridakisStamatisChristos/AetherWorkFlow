@@ -1,0 +1,131 @@
+"""Loopback-only local workstation. No arbitrary file or operation endpoints."""
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from urllib.parse import urlsplit,parse_qs
+from importlib.resources import files
+import secrets,socket,threading
+from .service import Workspace
+from .contracts import Workflow,Layout
+from .canonical import canonical,loads
+from .bundles import _json,_load
+from .registry import REGISTRY
+from .store import Conflict,IntegrityError,BusyError
+
+MAX_REQUEST=4*1024*1024
+CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+STATIC={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","application/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
+
+def project(wf,layout=None,revision=None):
+    return {"graph_id":wf.graph_id,"nodes":[{"id":n.id,"operation_id":n.operation_id,"version":n.version,"parameters_json":canonical(n.parameters).decode()} for n in wf.nodes],
+            "edges":[e.document() for e in wf.edges],"targets":[t.document() for t in wf.targets],
+            "metadata_json":canonical(wf.metadata).decode(),"layout":(layout or Layout()).document(),"revision":revision}
+
+def _workflow(data):
+    return Workflow.model_validate(loads(data["workflow_json"]))
+def _revision(r):return project(r.workflow,r.layout,r.id)
+
+class Workstation(ThreadingHTTPServer):
+    daemon_threads=True
+    allow_reuse_address=False
+    def __init__(self,root,port=0):
+        self.workspace=Workspace.open(root)
+        self.token=secrets.token_urlsafe(32)
+        super().__init__(("127.0.0.1",port),Handler)
+        self.origin="http://127.0.0.1:"+str(self.server_port)
+        self.expected_host="127.0.0.1:"+str(self.server_port)
+    def get_api(self,path,q):
+        ws=self.workspace
+        if path=="/api/session":return {"token":self.token}
+        if path=="/api/operations":return ws.operations()
+        if path=="/api/revision":return _revision(ws.revision(q["id"][0]))
+        if path=="/api/revisions":
+            with ws.store.connection() as c:
+                return [dict(r) for r in c.execute("SELECT id,graph_id,parent,semantic_digest,layout_digest FROM revisions ORDER BY rowid DESC LIMIT 200")]
+        raise LookupError("unknown endpoint")
+    def post_api(self,path,data):
+        ws=self.workspace
+        if path=="/api/open":return project(_workflow(data),Layout.model_validate(data.get("layout",{})))
+        if path=="/api/validate":
+            w=_workflow(data);v=ws.graph_preview(w)
+            # Exact scientific JSON is displayed as text, not round-tripped through JS Number.
+            return {"diagnostics":v["diagnostics"],"order":v["order"],"outputs_json":canonical(v["outputs"]).decode()}
+        if path=="/api/save":
+            r=ws.save(_workflow(data),Layout.model_validate(data.get("layout",{})),expected_revision=data.get("expected_revision"))
+            return _revision(r)
+        if path=="/api/fields":
+            spec=REGISTRY.get(data["operation_id"])
+            if spec is None:raise ValueError("unknown registered operation")
+            params=loads(data["parameters_json"])
+            if type(params) is not dict:raise ValueError("parameters must be an object")
+            schema=spec.params.model_json_schema()
+            fields=[]
+            for name,prop in schema.get("properties",{}).items():
+                raw=canonical(params[name]).decode() if name in params else (canonical(prop["default"]).decode() if "default" in prop else "")
+                fields.append({"name":name,"description":prop.get("description",prop.get("title","")),"required":name in schema.get("required",[]),"schema_json":canonical(prop).decode(),"value_json":raw})
+            return {"fields":fields,"unknown":[k for k in params if k not in schema.get("properties",{})]}
+        raise LookupError("unknown endpoint")
+
+class Handler(BaseHTTPRequestHandler):
+    server_version="AetherWorkflow"
+    sys_version=""
+    def setup(self):
+        super().setup();self.connection.settimeout(15)
+    def log_message(self,*args):pass
+    def _send(self,status,body,mime="application/json; charset=utf-8",extra=None):
+        self.send_response(status)
+        self.send_header("Content-Type",mime);self.send_header("Content-Length",str(len(body)))
+        self.send_header("Content-Security-Policy",CSP);self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("Cache-Control","no-store");self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("X-Frame-Options","DENY")
+        for k,v in (extra or {}).items():self.send_header(k,v)
+        self.end_headers();self.wfile.write(body)
+    def _data(self,value,status=200):self._send(status,_json(value))
+    def _error(self,status,message):self._data({"error":str(message)[:4096]},status)
+    def _authorized(self,write=False):
+        if self.headers.get_all("Host")!=[self.server.expected_host]:self._error(403,"invalid Host");return False
+        origins=self.headers.get_all("Origin") or []
+        if origins not in ([],[self.server.origin]):self._error(403,"invalid Origin");return False
+        if write and (origins!=[self.server.origin] or self.headers.get_all("X-Aether-Token")!=[self.server.token]):
+            self._error(403,"write token and same-origin required");return False
+        return True
+    def _body(self):
+        lengths=self.headers.get_all("Content-Length") or []
+        if len(lengths)!=1 or not lengths[0].isdigit() or self.headers.get("Transfer-Encoding") is not None:raise ValueError("exact content length required")
+        n=int(lengths[0])
+        if n>MAX_REQUEST:raise OverflowError("request size limit")
+        if self.headers.get_content_type()!="application/json":raise ValueError("JSON request required")
+        raw=self.rfile.read(n)
+        if len(raw)!=n:raise ValueError("truncated request")
+        data=_load(raw)
+        if type(data) is not dict:raise ValueError("request object required")
+        return data
+    def _dispatch_error(self,exc):
+        if isinstance(exc,LookupError):self._error(404,"unknown endpoint")
+        elif isinstance(exc,(Conflict,BusyError)):self._error(409,exc)
+        elif isinstance(exc,OverflowError):self._error(413,exc)
+        elif isinstance(exc,(ValueError,TypeError,KeyError,IntegrityError)):self._error(400,exc)
+        else:self._error(500,"local workstation operation failed: "+type(exc).__name__)
+    def do_GET(self):
+        if not self._authorized():return
+        try:
+            u=urlsplit(self.path)
+            if u.scheme or u.netloc:raise ValueError("relative request target required")
+            if u.path in STATIC:
+                name,mime=STATIC[u.path]
+                self._send(200,files("aetherworkflow").joinpath("static",name).read_bytes(),mime)
+            else:self._data(self.server.get_api(u.path,parse_qs(u.query,max_num_fields=16)))
+        except Exception as exc:self._dispatch_error(exc)
+    def do_POST(self):
+        if not self._authorized(write=True):return
+        try:
+            u=urlsplit(self.path)
+            if u.scheme or u.netloc or u.query:raise ValueError("relative endpoint required")
+            self._data(self.server.post_api(u.path,self._body()))
+        except Exception as exc:self._dispatch_error(exc)
+    def do_OPTIONS(self):self._error(403,"cross-origin access disabled")
+    def do_HEAD(self):self._error(405,"method disabled")
+
+def serve(root,port=8765):
+    with Workstation(root,port) as server:
+        print(server.origin,flush=True)
+        try:server.serve_forever()
+        except KeyboardInterrupt:pass

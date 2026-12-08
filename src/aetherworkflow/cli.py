@@ -29,11 +29,16 @@ def main(argv=None):
     ver=sub.add_parser("verify");ver.add_argument("bundle")
     imp=sub.add_parser("import");imp.add_argument("bundle")
     rep=sub.add_parser("replay");rep.add_argument("bundle");rep.add_argument("--no-cache",action="store_true",required=True);rep.add_argument("--atol",type=float,default=0.0);rep.add_argument("--rtol",type=float,default=0.0)
+    server=sub.add_parser("serve");server.add_argument("--root",dest="serve_root");server.add_argument("--port",type=int,default=8765)
     args=parser.parse_args(argv)
     code=0
     try:
         if args.command=="doctor":
             result=doctor()
+        elif args.command=="serve":
+            from .webapp import serve
+            serve(args.serve_root or args.root,args.port)
+            return 0
         elif args.command=="verify":
             from .bundles import verify_bundle
             result=verify_bundle(args.bundle)
