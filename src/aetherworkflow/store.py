@@ -61,7 +61,7 @@ class Store:
                     _safe(p).mkdir(parents=True,exist_ok=True)
                 with self.connection() as c:
                     v=c.execute("PRAGMA user_version").fetchone()[0]
-                    if v not in (0,1):
+                    if v not in (0,1,2):
                         raise IntegrityError("unsupported database schema")
                     c.executescript("""
                     BEGIN IMMEDIATE;
@@ -69,9 +69,10 @@ class Store:
                     CREATE TABLE IF NOT EXISTS heads(graph_id TEXT PRIMARY KEY, revision TEXT NOT NULL REFERENCES revisions(id));
                     CREATE TABLE IF NOT EXISTS artifacts(semantic_digest TEXT PRIMARY KEY, raw_digest TEXT NOT NULL, reference BLOB NOT NULL);
                     CREATE TABLE IF NOT EXISTS origins(id TEXT PRIMARY KEY, semantic_digest TEXT NOT NULL REFERENCES artifacts(semantic_digest), origin TEXT NOT NULL);
-                    PRAGMA user_version=1;
                     COMMIT;
                     """)
+                    from .ledger import SCHEMA_SQL
+                    c.executescript("BEGIN IMMEDIATE;"+SCHEMA_SQL+"PRAGMA user_version=2; COMMIT;")
         elif not _safe(self.db).is_file():
             raise IntegrityError("project database missing")
 

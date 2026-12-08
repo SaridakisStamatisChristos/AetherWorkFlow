@@ -18,6 +18,8 @@ def main(argv=None):
     ingest=asub.add_parser("ingest");ingest.add_argument("path")
     sub.add_parser("schemas")
     p=sub.add_parser("plan");p.add_argument("workflow");p.add_argument("--target",action="append");p.add_argument("--seed",type=int);p.add_argument("--workers",type=int,default=2)
+    st=sub.add_parser("status");st.add_argument("run")
+    run=sub.add_parser("run");run.add_argument("workflow");run.add_argument("--target",action="append");run.add_argument("--seed",type=int);run.add_argument("--workers",type=int,default=1);run.add_argument("--no-cache",action="store_true")
     args=parser.parse_args(argv)
     code=0
     try:
@@ -36,9 +38,23 @@ def main(argv=None):
             elif args.command=="schemas":
                 result=schemas()
             else:
-                ws=Workspace.open(args.root)
+                ws=Workspace(args.root,initialize=False) if args.command=="status" else Workspace.open(args.root)
                 if args.command=="diagnostic":
                     result=ws.diagnostic_graph(args.value)
+                elif args.command=="status":
+                    result=ws.status(args.run).document()
+                elif args.command=="run":
+                    from .planner import Settings
+                    from .contracts import OutputRef
+                    wf=load_workflow(args.workflow)
+                    targets=None if args.target is None else [OutputRef(node=t.split(":",1)[0],port=t.split(":",1)[1]) for t in args.target if ":" in t]
+                    if args.target is not None and len(targets)!=len(args.target):raise ValueError("target must be node:port")
+                    with ws.store.connection() as c:
+                        row=c.execute("SELECT revision FROM heads WHERE graph_id=?",(wf.graph_id,)).fetchone()
+                    rev=ws.save(wf,expected_revision=row[0] if row else None)
+                    plan=ws.compile(rev.id,targets,settings=Settings(workers=args.workers,cache="off"),root_seed=args.seed)
+                    result=ws.run_sequential(plan).document()
+                    code=0 if result["status"]=="succeeded" else 3
                 elif args.command=="plan":
                     from .planner import compile_workflow,Settings
                     from .contracts import OutputRef

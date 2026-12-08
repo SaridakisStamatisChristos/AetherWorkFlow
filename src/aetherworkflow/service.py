@@ -41,6 +41,12 @@ class Workspace:
         return {"diagnostics":[d.document() for d in g.structural+g.incomplete],
                 "order":g.order,"edges":[e.document() for e in g.workflow.edges],
                 "outputs":{n:{p:(s.document() if s is not None else None) for (a,p),s in g.output_schemas.items() if a==n} for n in g.nodes}}
+    def run_sequential(self,plan):
+        from .execution import run_sequential
+        return run_sequential(self.store,plan)
+    def status(self,run):
+        from .ledger import RunLedger
+        return RunLedger(self.store).record(run)
     def operations(self):
         return operation_inventory()
     def read(self,ref):

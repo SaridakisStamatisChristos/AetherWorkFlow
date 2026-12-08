@@ -1,0 +1,3 @@
+# Execution and run evidence
+
+C1 implements a sequential reference executor over a verified immutable plan. A logical node is a row in a run; an attempt is a separate leased identity. Controller-only transactions append sequence-numbered events alongside the state projection. Required dependencies must be committed and their artifacts revalidated before dispatch. All output ports are validated before blob publication, then registered with one terminal transaction; a blob-only orphan is not successful evidence. A failed operation has no successful output refs; dependent nodes block, independent branches continue. The run status is based on actual selected output completion, not attempt count. Sequential reference mode is explicit; C2 implements supervised spawn workers.
