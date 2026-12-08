@@ -54,8 +54,9 @@ def test_ex17_cache_lineage_replay(tmp_path):
     changed=ws.save(Workflow.model_validate(data),expected_revision=moved.id)
     result=ws.run(ws.compile(changed.id))
     assert ws.read(result.output("D","value"))==14
-    assert {n for n,v in result.nodes.items() if v["state"]=="cached"}=={"A","four","C"}
-    assert {a["node_id"] for a in result.attempts}=={"three","B","D"}
+    assert {n for n,v in result.nodes.items() if v["state"]=="cached"}=={"A","four","three","C"}
+    assert {a["node_id"] for a in result.attempts}=={"B","D"}
+    assert result.nodes["three"]["cache_origin"]["node_id"]=="four"
     ancestry=ws.lineage(result.id,"D","value")
     assert len(ancestry["nodes"])==6 and len(ancestry["edges"])==6
     bundle=tmp_path/"ex17.zip"
@@ -70,8 +71,8 @@ def test_ex18_real_resume(tmp_path):
     ws=Workspace.open(tmp_path/"original")
     wf,layout=build("EX18",ws.store)
     rev=ws.save(wf,layout)
-    # A true controller exit after a committed output, not a synthetic ledger state.
-    process=subprocess.run([sys.executable,str(Path(__file__).with_name("crash_harness.py")),str(ws.store.root),rev.id,"postcommit"],timeout=60)
+    # A true controller exit during the next attempt after a committed output, not a synthetic ledger state.
+    process=subprocess.run([sys.executable,str(Path(__file__).with_name("crash_harness.py")),str(ws.store.root),rev.id,"precommit:2"],timeout=60)
     assert process.returncode==73
     ws=Workspace.open(ws.store.root)
     with ws.store.connection() as c:run=c.execute("SELECT id FROM runs").fetchone()[0]
@@ -83,7 +84,8 @@ def test_ex18_real_resume(tmp_path):
     assert ws.read(resumed.output("n20","value"))==21
     clean=ws.run(ws.compile(rev.id,settings=Settings(cache="off",workers=2)))
     assert clean.output("n20","value")==resumed.output("n20","value")
-    assert len(resumed.attempts)==21
+    assert len(resumed.attempts)==22
+    assert sum(a["status"]=="interrupted" for a in resumed.attempts)==1
     bundle=tmp_path/"resume.zip";ws.export_bundle(resumed.id,bundle)
     assert verify_bundle(bundle)["execution_performed"] is False
     fresh=Workspace.open(tmp_path/"replay")
