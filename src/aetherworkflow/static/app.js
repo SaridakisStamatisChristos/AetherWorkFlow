@@ -28,7 +28,7 @@ function palette(){
 function help(){const o=ops[$("operation").value];$("op-help").textContent=o?"Inputs: "+o.inputs.map(p=>p.name+" ("+p.kinds.join("/")+")").join(", ")+" · Outputs: "+o.outputs.map(p=>p.name+" ("+p.kinds.join("/")+")").join(", ")+" · "+o.purity:""}
 function node(id){return state.nodes.find(n=>n.id===id)}
 function displayLabel(n){const l=state.node_labels?.[n.id];return typeof l==="string"&&l.length?l.slice(0,256):n.id}
-function selectNode(id){selected=id;render();const n=node(id);$("parameters").value=n?n.parameters_json:"";task(fields)}
+function selectNode(id){selected=id;render();const n=node(id);$("parameters").value=n?n.parameters_json:"";$("node-label").value=n?(state.node_labels?.[n.id]||""):"";task(fields)}
 async function fields(){
   const n=node(selected);$("param-fields").replaceChildren();if(!n)return;
   const r=await request("/api/fields",{operation_id:n.operation_id,parameters_json:$("parameters").value||n.parameters_json});
@@ -65,7 +65,7 @@ function render(){
     const name=text("td",n.id);if(displayLabel(n)!==n.id)name.append(text("div",displayLabel(n),"display-label"));tr.append(name,text("td",n.operation_id),actions);return tr});
   $("nodes").replaceChildren(...rows);
   $("edges").replaceChildren(...state.edges.map((e,j)=>{const tr=document.createElement("tr"),a=document.createElement("td");a.append(button("Disconnect",()=>change(()=>state.edges.splice(j,1))));tr.append(text("td",e.from_node+":"+e.from_port),text("td",e.to_node+":"+e.to_port),a);return tr}));
-  $("selected").textContent=selected?"Editing "+selected:"Select a node.";renderPorts();canvas();
+  $("selected").textContent=selected?"Editing "+selected:"Select a node.";$("apply-label").disabled=!node(selected);if(!selected)$("node-label").value="";renderPorts();canvas();
   if(typeof renderExecution==="function")renderExecution();
 }
 function fit(){const ps=state.nodes.map(position);change(()=>{view={x:0,y:0,w:Math.max(900,...ps.map(p=>p[0]+250)),h:Math.max(550,...ps.map(p=>p[1]+130))};state.layout.viewport=clone(view)})}
@@ -75,6 +75,7 @@ async function revisions(){const list=await request("/api/revisions");$("revisio
 $("search").addEventListener("input",palette);$("operation").addEventListener("change",help);
 $("graph-id").addEventListener("change",()=>change(()=>{state.graph_id=$("graph-id").value;state.revision=null}));
 $("add-node").addEventListener("click",()=>task(async()=>{const id=$("node-id").value,operation_id=$("operation").value;if(!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(id)||node(id)||!ops[operation_id])throw Error("Choose a unique valid node ID and registered operation");const s=ops[operation_id].parameters,defaults={};for(const [k,v] of Object.entries(s.properties||{}))if(Object.hasOwn(v,"default"))defaults[k]=v.default;change(()=>state.nodes.push({id,operation_id,version:"1",parameters_json:JSON.stringify(defaults)}));selectNode(id)}));
+$("apply-label").addEventListener("click",()=>task(async()=>{if(!node(selected))throw Error("Select a node");const id=selected;const v=await request("/api/node-label",{workflow_json:serial(),node_id:id,label:$("node-label").value});change(()=>{state.metadata_json=v.metadata_json;state.node_labels=v.node_labels});message("Display label changed · unsaved draft")}));
 $("apply-params").addEventListener("click",()=>task(async()=>{if(!node(selected))throw Error("Select a node");const raw=$("parameters").value;change(()=>node(selected).parameters_json=raw);await validate();await fields()}));
 $("refresh-fields").addEventListener("click",()=>task(fields));$("apply-fields").addEventListener("click",()=>{const values=[...$("param-fields").querySelectorAll("input[data-field]")].filter(e=>e.value.trim()!=="");$("parameters").value="{"+values.map(e=>JSON.stringify(e.dataset.field)+":"+e.value).join(",")+"}";$("apply-params").click()});
 for(const id of ["from-node","to-node"])$(id).addEventListener("change",renderPorts);

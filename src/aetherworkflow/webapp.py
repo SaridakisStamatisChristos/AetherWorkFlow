@@ -100,6 +100,16 @@ class Workstation(ThreadingHTTPServer):
             return self.start_run(Plan.from_document(record.document()["plan"]),run)
         if path=="/api/cancel":return ws.cancel(data["run_id"])
         if path=="/api/open":return project(_workflow(data),Layout.model_validate(data.get("layout",{})))
+        if path=="/api/node-label":
+            w=_workflow(data);node=data["node_id"];label=data["label"]
+            if node not in {n.id for n in w.nodes} or type(label) is not str or len(label)>256:raise ValueError("invalid display label")
+            d=w.document();metadata=d["metadata"];labels=metadata.get("node_labels",{})
+            if not isinstance(labels,dict):raise ValueError("node_labels annotation must be an object before editing")
+            if label:labels[node]=label
+            else:labels.pop(node,None)
+            metadata["node_labels"]=labels
+            result=project(Workflow.model_validate(d))
+            return {"metadata_json":result["metadata_json"],"node_labels":result["node_labels"]}
         if path=="/api/validate":
             w=_workflow(data);v=ws.graph_preview(w)
             # Exact scientific JSON is displayed as text, not round-tripped through JS Number.

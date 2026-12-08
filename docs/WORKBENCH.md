@@ -5,3 +5,5 @@ Start the local service using aetherworkflow serve --root research --port 8765 a
 ### Layout and explicit replay
 
 Node positions and the viewport are revisioned separately from semantic graph identity. Pan, zoom, fit and drag are recoverable layout edits. A verified evidence archive can be imported without running anything, or replayed using the separately labeled **Explicit fresh replay (no cache)** button and a confirmation. Replay compares the actual new outputs to the archived reference; incompatible environments are refused rather than silently substituted. Group IDs in a layout are inert preserved metadata in this release; group editing belongs to later campaigns.
+
+Display labels can be renamed in the node inspector without changing stable IDs, graph digest, cache or plan semantics. Imported labels are bounded nonsemantic annotations and always rendered as text; exact metadata is edited by the server, not converted through JavaScript Number. An unavailable/corrupted artifact clears the inspector and lineage controls and identifies the failure; prior intact runs remain separately downloadable.

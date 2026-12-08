@@ -29,6 +29,11 @@ def test_hostile_labels_and_diagnostic_parity(local_server,tmp_path):
         page.click("#save");expect(page.locator("#status")).to_contain_text("Saved revision")
         rev=ws.revision(page.input_value("#revision-id"));assert rev.workflow.metadata==w.metadata
         assert rev.semantic_digest==connection_graph("temperature").semantic_digest
+        page.get_by_role("button",name="Edit a",exact=True).click();page.fill("#node-label","Renamed source")
+        page.click("#apply-label");expect(page.locator("#nodes")).to_contain_text("Renamed source")
+        page.click("#save");expect(page.locator("#status")).to_contain_text("Saved revision")
+        renamed=ws.revision(page.input_value("#revision-id"));assert renamed.parent==rev.id and renamed.semantic_digest==rev.semantic_digest
+        assert renamed.workflow.metadata["node_labels"]["a"]=="Renamed source" and renamed.workflow.metadata["exact"]==9007199254740993
         good=connection_graph("valid");g=tmp_path/"valid.json";g.write_bytes(canonical(good.document()))
         page.locator("#file-open").set_input_files(str(g));expect(page.locator("#status")).to_contain_text("Imported inert draft")
         with page.expect_response(lambda r:r.url.endswith("/api/validate")) as response:page.click("#validate")
