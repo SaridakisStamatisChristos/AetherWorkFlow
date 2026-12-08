@@ -81,6 +81,8 @@ def _verify(z):
     if wf.semantic_digest!=plan.body["graph_digest"] or run["plan"]!=plan.document() or run["plan_id"]!=plan.id or run["revision"]!=plan.revision:raise IntegrityError("workflow/plan/run identity mismatch")
     if set(run["nodes"])!=set(plan.order):raise IntegrityError("run node closure mismatch")
     if [e["seq"] for e in run["events"]]!=list(range(1,len(run["events"])+1)):raise IntegrityError("invalid event sequence")
+    from .bundle_validation import verify_run
+    verify_run(wf,plan,run,doc["cache_origins.json"])
     refs=_refs(run)
     inventory={r.semantic_digest:r for r in (ArtifactRef.model_validate(x) for x in doc["artifacts.json"])}
     if len(inventory)!=len(doc["artifacts.json"]) or inventory!=refs:raise IntegrityError("artifact reference inventory mismatch")
@@ -89,6 +91,8 @@ def _verify(z):
     for r in refs.values():
         e=entries["blobs/"+r.digest]
         if e["sha256"]!=r.digest or e["size"]!=r.size:raise IntegrityError("artifact raw identity mismatch")
+        # Hash agreement is insufficient for scientific metadata and codec validity.
+        decode(r,_read(z,"blobs/"+r.digest,r.size))
     return {"id":sha(raw_manifest),"manifest":manifest,"documents":doc,"refs":refs}
 def verify_bundle(path):
     try:
@@ -140,10 +144,7 @@ def rehydrate(store,path):
     with zipfile.ZipFile(path,"r") as z:
         result=_verify(z);refs=result["refs"];docs=result["documents"]
         with store.owner():
-            # Decode every admitted artifact before adding any references.
-            for ref in refs.values():
-                raw=_read(z,"blobs/"+ref.digest,ref.size)
-                decode(ref,raw)
+            # _verify decoded all artifacts before any publication.
             for ref in refs.values():
                 raw=_read(z,"blobs/"+ref.digest,ref.size)
                 store.publish(ref,raw)

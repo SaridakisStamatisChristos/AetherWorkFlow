@@ -3,6 +3,7 @@ import contextlib
 import os
 import sqlite3
 import stat
+import re
 import tempfile
 import uuid
 from pathlib import Path
@@ -23,6 +24,10 @@ class BusyError(RuntimeError):
     pass
 
 def _safe(p):
+    # Portable filesystem names: reject Windows device aliases and alternate streams.
+    for name in p.parts[1:] if p.anchor else p.parts:
+        if name.endswith((".", " ")) or ":" in name or re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])",name.split(".",1)[0].rstrip(" ")):
+            raise IntegrityError("nonportable path component: "+name)
     for part in (p, *p.parents):
         try:
             s=part.lstat()
@@ -211,6 +216,8 @@ class Store:
         p=_safe(Path(os.path.abspath(os.fspath(path))))
         if not p.is_file():
             raise ValueError("input must be a regular file")
+        if p.stat().st_size>MAX_INPUT:
+            raise ValueError("input byte limit")
         with p.open("rb") as f:
             data=f.read(MAX_INPUT+1)
         if len(data)>MAX_INPUT:

@@ -44,6 +44,7 @@ def table_contract(table):
 def _table(value,schema):
     if not isinstance(value,pa.Table) or value.num_rows>100000 or value.num_columns>128 or value.nbytes>MAX_ARTIFACT:
         raise ValueError("table bound")
+    value.validate(full=True)
     if len(set(value.column_names)) != len(value.column_names):
         raise ValueError("duplicate table column")
     if any(not (pa.types.is_int64(f.type) or pa.types.is_float64(f.type) or pa.types.is_boolean(f.type) or pa.types.is_string(f.type)) for f in value.schema):
@@ -62,7 +63,6 @@ def _table(value,schema):
             raise ValueError("nonfinite table value")
     if any(schema.conventions.get(k)!=v for k,v in table_contract(value).items()):
         raise ValueError("table schema/row metadata mismatch")
-    value.validate(full=True)
     return value
 
 def _image(data):
@@ -137,6 +137,8 @@ def decode(ref,raw):
         with pa.ipc.open_file(pa.BufferReader(raw)) as reader:
             if reader.num_record_batches>100000 or len(reader.schema)>128:
                 raise ValueError("Arrow batch/column bound")
+            if any(not (pa.types.is_int64(f.type) or pa.types.is_float64(f.type) or pa.types.is_boolean(f.type) or pa.types.is_string(f.type)) for f in reader.schema):
+                raise ValueError("unsupported Arrow field type before batch decoding")
             batches=[]
             rows=0
             nbytes=0
