@@ -131,3 +131,40 @@ TRANSFORMS=(
     OperationSpec("array.align","1",AlignParams,(ANY_ARRAY,),(ANY_ARRAY,),align_schema,align),
     OperationSpec("array.add","1",Empty,(PortRule("left",("array",),("int64","float64")),PortRule("right",("array",),("int64","float64"))),(ARRAY_PORT,),binary_schema,add),
 )
+
+
+class ReshapeParams(Params):
+    shape: list[int]=Field(min_length=1,max_length=2)
+    axes: list[Axis]=Field(default_factory=list,max_length=2)
+    discard_axes: bool=False
+def reshape_schema(p,i):
+    s=i.get("values")
+    if s is None:return {"values":None}
+    from math import prod
+    if prod(p.shape)!=prod(s.shape):raise ValueError("reshape element count mismatch")
+    if s.axes and (s.shape!=p.shape or [a.document() for a in s.axes]!=[a.document() for a in p.axes]) and not p.discard_axes:
+        raise ValueError("explicit discard_axes required for coordinate change")
+    return {"values":Schema.model_validate({**s.document(),"shape":p.shape,"axes":[a.document() for a in p.axes]})}
+def reshape(p,i,seed):
+    x=i["values"];s=reshape_schema(p,{"values":x.schema})["values"]
+    return {"values":Value(s,x.data.reshape(p.shape))}
+
+class ArraySelectParams(Params):
+    indices: list[int]=Field(max_length=100000)
+    @model_validator(mode="after")
+    def check(self):
+        if any(n<0 for n in self.indices) or len(set(self.indices))!=len(self.indices):raise ValueError("selection needs unique nonnegative indices")
+        return self
+def select_schema(p,i):
+    s=i.get("values")
+    if s is None:return {"values":None}
+    if len(s.shape)!=1 or any(n>=s.shape[0] for n in p.indices):raise ValueError("rank-one selection bounds")
+    axes=[a.document() if a.labels is None else {**a.document(),"labels":[a.labels[n] for n in p.indices]} for a in s.axes]
+    return {"values":Schema.model_validate({**s.document(),"shape":[len(p.indices)],"axes":axes})}
+def array_select(p,i,seed):
+    x=i["values"];s=select_schema(p,{"values":x.schema})["values"]
+    return {"values":Value(s,x.data[np.asarray(p.indices,dtype=np.int64)])}
+TRANSFORMS=TRANSFORMS+(
+    OperationSpec("array.reshape","1",ReshapeParams,(ANY_ARRAY,),(ANY_ARRAY,),reshape_schema,reshape),
+    OperationSpec("array.select","1",ArraySelectParams,(ANY_ARRAY,),(ANY_ARRAY,),select_schema,array_select),
+)
