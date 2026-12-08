@@ -15,22 +15,7 @@ class Revision:
     workflow: Workflow
     layout: Layout
 
-def validate(wf):
-    wf=Workflow.model_validate(wf.document())
-    issues=[]
-    ids={n.id for n in wf.nodes}
-    for n in wf.nodes:
-        try:
-            resolve(n)
-        except ValueError as exc:
-            code="unsupported_operation" if n.operation_id not in {x["id"] for x in operation_inventory()} else "invalid_parameter"
-            issues.append({"code":code,"path":f"nodes.{n.id}."+("operation_id" if code=="unsupported_operation" else "parameters"),"message":str(exc)})
-    for i,e in enumerate(wf.edges):
-        if e.from_node not in ids or e.to_node not in ids:
-            issues.append({"code":"missing_endpoint","path":f"edges.{i}","message":"unknown node"})
-        else:
-            issues.append({"code":"unsupported_edge","path":f"edges.{i}","message":"diagnostic foundation has no graph wiring yet"})
-    return issues
+from .graph import validate,GraphIndex
 
 class Workspace:
     def __init__(self,root,*,initialize=True):
@@ -46,6 +31,8 @@ class Workspace:
         return Revision(**self.store.restore(id,expected_revision))
     def validate(self,wf):
         return validate(wf)
+    def connection_candidates(self,wf,node,port):
+        return GraphIndex(wf).candidates(node,port)
     def operations(self):
         return operation_inventory()
     def read(self,ref):

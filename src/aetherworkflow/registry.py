@@ -166,7 +166,8 @@ def build_registry(specs):
         registry[spec.id]=spec
     return MappingProxyType(registry)
 
-REGISTRY=build_registry(CORE)
+from .transforms import TRANSFORMS
+REGISTRY=build_registry(CORE+TRANSFORMS)
 
 def resolve(node):
     spec=REGISTRY.get(node.operation_id)
