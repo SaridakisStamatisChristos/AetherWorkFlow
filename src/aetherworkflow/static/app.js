@@ -92,3 +92,46 @@ c.addEventListener("pointermove",e=>{if(!drag)return;if(drag.id){const p=coords(
 c.addEventListener("pointerup",()=>{if(drag?.id){render();message("Layout changed · unsaved draft")}drag=null});
 c.addEventListener("pointercancel",()=>{drag=null});
 task(async()=>{token=(await request("/api/session")).token;const list=await request("/api/operations");ops=Object.fromEntries(list.map(o=>[o.id,o]));palette();render();await revisions();message("Ready · offline local session")});
+
+let preview=null,activeRun=null,currentSnapshot=null,cursor=0,eventLines=[],polling=false,followJob=null;
+function renderExecution(){
+  fill($("target-node"),state.nodes.map(n=>({value:n.id,label:n.id})));renderTargetPorts();
+  $("targets").replaceChildren(...state.targets.map((t,j)=>button(t.node+":"+t.port+" ×",()=>change(()=>state.targets.splice(j,1)))));
+  $("run").disabled=dirty||!preview||preview.revision!==state.revision||preview.signature!==JSON.stringify(planPayload());
+}
+function renderTargetPorts(){const o=ops[node($("target-node").value)?.operation_id];fill($("target-port"),(o?.outputs||[]).map(p=>({value:p.name,label:p.name+" · "+p.kinds.join("/")})))}
+function planPayload(){return {revision:state.revision,targets:state.targets,seed:$("seed").value.trim()||null,settings:{workers:Number($("workers").value),cache:$("no-cache").checked?"off":"on",timeout:Number($("timeout").value)}}}
+$("target-node").addEventListener("change",renderTargetPorts);
+$("add-target").addEventListener("click",()=>task(async()=>{const t={node:$("target-node").value,port:$("target-port").value};if(!t.node||!t.port)throw Error("Choose an output");if(state.targets.some(x=>x.node===t.node&&x.port===t.port))throw Error("Target already selected");change(()=>state.targets.push(t))}));
+for(const id of ["workers","seed","timeout","no-cache"])$(id).addEventListener("change",renderExecution);
+$("compile").addEventListener("click",()=>task(async()=>{if(dirty||!state.revision)throw Error("Save the draft before compiling");const p=planPayload();const v=await request("/api/plan",p);preview={...v,signature:JSON.stringify(p)};$("plan-preview").textContent="Plan "+v.plan_id+"\nRevision "+v.revision+"\nClosure: "+v.selection.order.join(" → ")+"\n"+JSON.stringify(v.estimates,null,2);renderExecution();message("Frozen plan compiled; not executed")}));
+$("run").addEventListener("click",()=>task(async()=>{const p=planPayload();if(dirty||!preview||preview.signature!==JSON.stringify(p))throw Error("Compile the current saved revision");const j=await request("/api/run",{...p,plan_id:preview.plan_id});followJob=j.id;activeRun=null;$("run-state").textContent="Starting local controller…";if(j.run_id)chooseRun(j.run_id);await poll()}));
+function chooseRun(id){if(id===activeRun)return;activeRun=id;cursor=0;eventLines=[];currentSnapshot=null}
+async function refreshRuns(){const rows=await request("/api/runs");fill($("run-select"),rows.map(r=>({value:r.id,label:r.status+" · "+r.id.slice(0,12)})));if(activeRun&&rows.some(r=>r.id===activeRun))$("run-select").value=activeRun;return rows}
+$("refresh-runs").addEventListener("click",()=>task(refreshRuns));
+$("run-select").addEventListener("change",()=>{followJob=null;chooseRun($("run-select").value);task(poll)});
+$("cancel").addEventListener("click",()=>task(async()=>{if(!activeRun)throw Error("No active run");await request("/api/cancel",{run_id:activeRun});message("Cancellation requested; awaiting controller acknowledgement");await poll()}));
+$("resume").addEventListener("click",()=>task(async()=>{if(!activeRun)throw Error("No interrupted run");const j=await request("/api/resume",{run_id:activeRun});followJob=j.id;await poll()}));
+function showRun(r){
+  currentSnapshot=r;$("run-state").textContent=r.status+" · "+r.terminal+"/"+r.total+" terminal logical nodes";$("progress").max=Math.max(1,r.total);$("progress").value=r.terminal;
+  $("run-identity").textContent="Run "+r.id+" · Frozen revision "+r.revision+" · Plan "+r.plan_id;
+  $("run-summary").textContent="Attempts: "+r.summary.attempts+" · Cache hits: "+r.summary.cache_hits+" · "+Object.entries(r.summary.state_counts).map(([k,v])=>k+": "+v).join(" · ");
+  $("cancel").disabled=!["queued","running"].includes(r.status);$("resume").disabled=r.status!=="interrupted";
+  $("run-nodes").replaceChildren(...r.nodes.map(n=>{const tr=document.createElement("tr"),out=document.createElement("td");for(const p of n.outputs)out.append(button(p.port+" · "+p.kind+" ["+p.unit+"]",()=>typeof showArtifact==="function"?task(()=>showArtifact(p.digest)):message("Artifact "+p.digest)));if(!n.outputs.length)out.textContent="No committed output";tr.append(text("td",n.id),text("td",n.state),text("td",n.diagnostic||""),out);return tr}));
+  $("attempts").replaceChildren(...r.attempts.map(a=>{const tr=document.createElement("tr");tr.append(text("td",a.node),text("td",a.id.slice(0,10)),text("td",a.status),text("td",a.elapsed===null?"—":a.elapsed.toFixed(3)));return tr}));
+  for(const e of r.events)eventLines.push(e.seq+" · "+e.kind+" · "+(e.node||"")+" "+e.payload_json);
+  if(eventLines.length>200)eventLines=eventLines.slice(-200);cursor=r.cursor;$("events").textContent=eventLines.join("\n");
+  if(typeof renderEvidence==="function")renderEvidence();
+}
+async function poll(){
+  if(polling||!token)return;polling=true;
+  try{
+    const j=await request("/api/job");
+    if(j&&j.run_id&&(followJob===j.id||(!activeRun&&["starting","running"].includes(j.state))))chooseRun(j.run_id);
+    if(j?.state==="error")message(j.error);
+    const rows=await refreshRuns();
+    if(!activeRun&&rows.length&&!(followJob&&j?.state==="starting"))chooseRun(j?.run_id||rows[0].id);
+    if(activeRun){$("run-select").value=activeRun;showRun(await request("/api/run?id="+encodeURIComponent(activeRun)+"&after="+cursor))}
+  }catch(e){message("Run status unavailable: "+e.message)}finally{polling=false}
+}
+setInterval(poll,500);

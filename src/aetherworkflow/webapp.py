@@ -2,7 +2,7 @@
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit,parse_qs
 from importlib.resources import files
-import secrets,socket,threading
+import secrets,socket,threading,uuid,copy,re
 from .service import Workspace
 from .contracts import Workflow,Layout
 from .canonical import canonical,loads
@@ -29,6 +29,7 @@ class Workstation(ThreadingHTTPServer):
     def __init__(self,root,port=0):
         self.workspace=Workspace.open(root)
         self.token=secrets.token_urlsafe(32)
+        self.job_lock=threading.Lock();self.job=None;self.job_thread=None
         super().__init__(("127.0.0.1",port),Handler)
         self.origin="http://127.0.0.1:"+str(self.server_port)
         self.expected_host="127.0.0.1:"+str(self.server_port)
@@ -37,12 +38,29 @@ class Workstation(ThreadingHTTPServer):
         if path=="/api/session":return {"token":self.token}
         if path=="/api/operations":return ws.operations()
         if path=="/api/revision":return _revision(ws.revision(q["id"][0]))
+        if path=="/api/job":
+            with self.job_lock:return copy.deepcopy(self.job)
+        if path=="/api/runs":
+            with ws.store.connection() as c:return [dict(r) for r in c.execute("SELECT id,revision,plan_id,status,created,updated FROM runs ORDER BY rowid DESC LIMIT 200")]
+        if path=="/api/run":
+            return self.run_snapshot(q["id"][0],int(q.get("after",["0"])[0]))
         if path=="/api/revisions":
             with ws.store.connection() as c:
                 return [dict(r) for r in c.execute("SELECT id,graph_id,parent,semantic_digest,layout_digest FROM revisions ORDER BY rowid DESC LIMIT 200")]
         raise LookupError("unknown endpoint")
     def post_api(self,path,data):
         ws=self.workspace
+        if path=="/api/plan":return self.plan_preview(self.compile_request(data))
+        if path=="/api/run":
+            plan=self.compile_request(data)
+            if data.get("plan_id")!=plan.id:raise IntegrityError("preview identity changed; compile again")
+            return self.start_run(plan)
+        if path=="/api/resume":
+            from .planner import Plan
+            run=data["run_id"];record=ws.status(run)
+            if record.status!="interrupted":raise ValueError("run not interrupted")
+            return self.start_run(Plan.from_document(record.document()["plan"]),run)
+        if path=="/api/cancel":return ws.cancel(data["run_id"])
         if path=="/api/open":return project(_workflow(data),Layout.model_validate(data.get("layout",{})))
         if path=="/api/validate":
             w=_workflow(data);v=ws.graph_preview(w)
@@ -63,6 +81,59 @@ class Workstation(ThreadingHTTPServer):
                 fields.append({"name":name,"description":prop.get("description",prop.get("title","")),"required":name in schema.get("required",[]),"schema_json":canonical(prop).decode(),"value_json":raw})
             return {"fields":fields,"unknown":[k for k in params if k not in schema.get("properties",{})]}
         raise LookupError("unknown endpoint")
+
+    def compile_request(self,data):
+        seed=data.get("seed")
+        if seed is not None:
+            if type(seed) is not str or not re.fullmatch(r"[0-9]{1,39}",seed):raise ValueError("unsigned decimal root seed required")
+            seed=int(seed)
+        return self.workspace.compile(data["revision"],data.get("targets"),settings=data.get("settings"),root_seed=seed)
+    @staticmethod
+    def plan_preview(plan):
+        b=plan.body
+        return {"plan_id":plan.id,"revision":plan.revision,"selection":b["selection"],"estimates":b["estimates"],
+                "settings":b["settings"],"root_seed":None if b["root_seed"] is None else str(b["root_seed"]),"environment":b["environment_fingerprint"],
+                "operation_fingerprints":b["operations"],"output_schemas_json":canonical(b["output_schemas"]).decode()}
+    def start_run(self,plan,resume=None):
+        from .scheduler import run_parallel
+        with self.job_lock:
+            if self.job_thread and self.job_thread.is_alive():raise BusyError("one active local run at a time")
+            self.job={"id":uuid.uuid4().hex,"run_id":resume,"state":"starting","error":None,"revision":plan.revision,"plan_id":plan.id}
+            def started(run):
+                with self.job_lock:self.job.update(run_id=run,state="running")
+            def execute():
+                try:
+                    record=run_parallel(self.workspace.store,plan,_on_run=started,_resume_run=resume)
+                    with self.job_lock:self.job.update(run_id=record.id,state="finished",status=record.status)
+                except Exception as exc:
+                    with self.job_lock:self.job.update(state="error",error=(type(exc).__name__+": "+str(exc))[:4096])
+            self.job_thread=threading.Thread(target=execute,name="aether-local-controller",daemon=False)
+            self.job_thread.start()
+            return copy.deepcopy(self.job)
+    def run_snapshot(self,run,after):
+        from .ledger import TERMINAL
+        from .evidence import summary
+        if after<0:raise ValueError("invalid event cursor")
+        record=self.workspace.status(run);r=record.document()
+        events=r["events"];new=[e for e in events if e["seq"]>after][:250]
+        nodes=[]
+        for n,state in r["nodes"].items():
+            nodes.append({"id":n,"state":state["state"],"diagnostic":state["diagnostic"],"cache_origin":state["cache_origin"],
+                          "seed_json":canonical(state["seed"]).decode(),
+                          "outputs":[{"port":p,"digest":v["semantic_digest"],"kind":v["schema"]["kind"],"dtype":v["schema"]["dtype"],"unit":v["schema"]["unit"]} for p,v in state["outputs"].items()]})
+        return {"id":record.id,"status":record.status,"revision":r["revision"],"plan_id":r["plan_id"],"summary":summary(record),
+                "nodes":nodes,"terminal":sum(n["state"] in TERMINAL for n in nodes),"total":len(nodes),
+                "attempts":[{"id":a["id"],"node":a["node_id"],"status":a["status"],"epoch":a["epoch"],"elapsed":a["elapsed"],"diagnostic":a["diagnostic"],"seed_json":canonical(a["seed"]).decode()} for a in r["attempts"]],
+                "events":[{"seq":e["seq"],"kind":e["kind"],"node":e["node"],"attempt":e["attempt"],"utc":e["utc"],"payload_json":canonical(e["payload"]).decode()} for e in new],
+                "last_seq":events[-1]["seq"] if events else 0,"cursor":new[-1]["seq"] if new else after}
+    def server_close(self):
+        with self.job_lock:job=copy.deepcopy(self.job);thread=self.job_thread
+        if thread and thread.is_alive():
+            if job and job["run_id"]:
+                try:self.workspace.cancel(job["run_id"])
+                except (ValueError,OSError):pass
+            thread.join(timeout=130)
+        super().server_close()
 
 class Handler(BaseHTTPRequestHandler):
     server_version="AetherWorkflow"
