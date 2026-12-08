@@ -49,6 +49,11 @@ class Workspace:
             if cache is not None:settings["cache"]=cache
             plan=self.compile(plan.revision,plan.targets,settings=settings,root_seed=plan.body["root_seed"])
         return run_parallel(self.store,plan)
+    def resume(self,run):
+        from .planner import Plan
+        from .scheduler import run_parallel
+        plan=Plan.from_document(self.status(run).document()["plan"])
+        return run_parallel(self.store,plan,_resume_run=run)
     def run_sequential(self,plan):
         from .execution import run_sequential
         return run_sequential(self.store,plan)

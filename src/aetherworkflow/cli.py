@@ -19,6 +19,7 @@ def main(argv=None):
     sub.add_parser("schemas")
     p=sub.add_parser("plan");p.add_argument("workflow");p.add_argument("--target",action="append");p.add_argument("--seed",type=int);p.add_argument("--workers",type=int,default=2)
     st=sub.add_parser("status");st.add_argument("run")
+    re=sub.add_parser("resume");re.add_argument("run")
     ca=sub.add_parser("cancel");ca.add_argument("run")
     run=sub.add_parser("run");run.add_argument("workflow");run.add_argument("--target",action="append");run.add_argument("--seed",type=int);run.add_argument("--workers",type=int,default=2);run.add_argument("--no-cache",action="store_true")
     args=parser.parse_args(argv)
@@ -44,6 +45,8 @@ def main(argv=None):
                     result=ws.diagnostic_graph(args.value)
                 elif args.command=="cancel":
                     result=ws.cancel(args.run)
+                elif args.command=="resume":
+                    result=ws.resume(args.run).document();code=0 if result["status"]=="succeeded" else 3
                 elif args.command=="status":
                     result=ws.status(args.run).document()
                 elif args.command=="run":

@@ -96,21 +96,22 @@ def _stage_outputs(active,message):
         out[port]=(ref,raw)
     return out
 
-def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
+def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None,_resume_run=None,_fault_hook=None):
     with store.owner():
         plan=verify_plan(store,plan)
         ctx=Context(plan);ledger=RunLedger(store)
-        run=ledger.create(plan,"spawn")
+        ledger.recover()
+        run=ledger.create(plan,"spawn") if _resume_run is None else ledger.resume(_resume_run,plan,ctx)
         if _on_run is not None:_on_run(run)
-        states={n:"pending" for n in plan.order}
+        states=ledger.states(run)
         successors={n:set() for n in plan.order}
-        remaining={n:len(ctx.predecessors[n]) for n in plan.order}
+        remaining={n:sum(states[p] not in TERMINAL for p in ctx.predecessors[n]) for n in plan.order}
         for n in plan.order:
             for p in ctx.predecessors[n]:successors[p].add(n)
-        ready=[n for n in plan.order if not remaining[n]]
+        ready=[]
         heapq.heapify(ready)
         active={}
-        fail_fast=False
+        fail_fast=ctx.settings.fail_fast and any(s in TERMINAL-SUCCESS for s in states.values())
         def terminal(n,state):
             nonlocal fail_fast
             states[n]=state
@@ -119,6 +120,7 @@ def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
             while queue:
                 current=queue.pop()
                 for s in successors[current]:
+                    if states[s] in TERMINAL:continue
                     remaining[s]-=1
                     if remaining[s]==0 and states[s]=="pending":
                         bad=sorted(p for p in ctx.predecessors[s] if states[p] not in SUCCESS)
@@ -126,6 +128,13 @@ def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
                             ledger.terminal_without_attempt(run,s,"blocked","required predecessor failed: "+",".join(bad))
                             states[s]="blocked";queue.append(s)
                         else:heapq.heappush(ready,s)
+        for n in plan.order:
+            if states[n]=="pending" and remaining[n]==0:
+                bad=sorted(p for p in ctx.predecessors[n] if states[p] not in SUCCESS)
+                if bad:
+                    ledger.terminal_without_attempt(run,n,"blocked","required predecessor failed: "+",".join(bad))
+                    terminal(n,"blocked")
+                else:heapq.heappush(ready,n)
         def retry_or_fail(n,a,diagnostic,elapsed,meta,eligible):
             if eligible and ledger.can_retry(run,n,ctx.settings.retries,ctx.settings.attempt_cap):
                 ledger.retry(a,diagnostic,elapsed,meta)
@@ -215,7 +224,7 @@ def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
                                     raise IntegrityError("worker result identity mismatch")
                                 if msg.get("ok") is True:
                                     outputs=_stage_outputs(a,msg)
-                                    ledger.complete(a.attempt,ctx.nodes[n],a.refs,outputs,elapsed,meta,cache_key=a.cache_key,repair=a.repair)
+                                    ledger.complete(a.attempt,ctx.nodes[n],a.refs,outputs,elapsed,meta,cache_key=a.cache_key,repair=a.repair,fault_hook=_fault_hook)
                                     state="succeeded"
                                 else:
                                     state="resource_refused" if msg.get("category")=="resource" else "failed"

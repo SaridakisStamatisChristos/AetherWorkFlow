@@ -132,7 +132,7 @@ class RunLedger:
         if not r or r["attempt_status"]!="running" or r["node_state"]!="running" or r["run_status"]!="running" or r["cancel_requested"] or r["attempt_epoch"]!=a.epoch or r["run_epoch"]!=a.epoch or r["lease"]!=a.lease:
             raise IntegrityError("stale or inactive attempt")
 
-    def complete(self,a,node,inputs,outputs,elapsed,worker_meta=None,*,cache_key=None,repair=False):
+    def complete(self,a,node,inputs,outputs,elapsed,worker_meta=None,*,cache_key=None,repair=False,fault_hook=None):
         spec,p=resolve(node)
         expected=infer_outputs(spec,p,{k:v.schema_ for k,v in inputs.items()},complete=True)
         if set(outputs)!=set(expected):
@@ -148,10 +148,12 @@ class RunLedger:
             decode(ref,raw)
             checked[port.name]=(ref,raw)
         # All outputs validated before any publish. Blob-only crash orphans are harmless.
+        if fault_hook:fault_hook('prepublish',a)
         repairs=[]
         for ref,raw in checked.values():
             info=self.store.publish(ref,raw,repair=repair)
             if info is not None:repairs.append(info)
+        if fault_hook:fault_hook('postpublish',a)
         refs={k:v[0] for k,v in checked.items()}
         with self.store.transaction() as c:
             self._active(c,a)
@@ -166,6 +168,8 @@ class RunLedger:
                 self._event(c,a.run_id,"cache_"+disposition,a.node,a.id,{"key":cache_key})
             for info in repairs:self._event(c,a.run_id,"artifact_repaired",a.node,a.id,info)
             self._event(c,a.run_id,"attempt_succeeded",a.node,a.id,{"state":"succeeded","outputs":{k:v.semantic_digest for k,v in refs.items()},"elapsed":elapsed})
+            if fault_hook:fault_hook('precommit',a)
+        if fault_hook:fault_hook('postcommit',a)
         return refs
 
     def fail(self,a,state,diagnostic,elapsed,worker_meta=None):
@@ -263,3 +267,49 @@ class RunLedger:
             result["events"]=[{"seq":e["seq"],"kind":e["kind"],"node":e["node_id"],"attempt":e["attempt_id"],"utc":e["utc"],"payload":loads(e["payload"])} for e in c.execute("SELECT * FROM events WHERE run_id=? ORDER BY seq",(run,))]
             c.commit()
         return RunRecord(result)
+
+
+    def recover(self):
+        """Fence abandoned epochs under exclusive ownership; do not execute."""
+        recovered=[]
+        with self.store.transaction() as c:
+            for r in c.execute("SELECT id,cancel_requested FROM runs WHERE status IN ('queued','running')").fetchall():
+                run=r["id"]
+                state="cancelled" if r["cancel_requested"] else "interrupted"
+                c.execute("UPDATE runs SET status=?,epoch=epoch+1 WHERE id=?",(state,run))
+                for a in c.execute("SELECT id,node_id FROM attempts WHERE run_id=? AND status='running'",(run,)).fetchall():
+                    c.execute("UPDATE attempts SET status=?,finished=?,diagnostic=? WHERE id=?",(state,now(),"controller lost before commit",a["id"]))
+                    self._event(c,run,"attempt_"+state,a["node_id"],a["id"],{"state":state,"diagnostic":"controller lost before commit"})
+                for n in c.execute("SELECT node_id,state FROM logical_nodes WHERE run_id=? AND state IN ('pending','ready','running')",(run,)).fetchall():
+                    c.execute("UPDATE logical_nodes SET state=?,diagnostic=? WHERE run_id=? AND node_id=?",(state,"controller lost",run,n["node_id"]))
+                    if n["state"]!="running":self._event(c,run,"node_"+state,n["node_id"],payload={"state":state})
+                self._event(c,run,"run_recovered",payload={"state":state,"fenced":True})
+                recovered.append(run)
+        return recovered
+
+    def resume(self,run,plan,ctx):
+        record=self.record(run).document()
+        if record["status"]!="interrupted" or record["cancel_requested"] or record["mode"]!="spawn":
+            raise ValueError("only interrupted parallel runs can resume")
+        if record["plan"]!=plan.document():
+            raise IntegrityError("resume requires the exact frozen plan")
+        from .cache import verify_outputs
+        for n in plan.order:
+            node=record["nodes"][n]
+            if node["state"] in SUCCESS:
+                inputs=ctx.inputs(self.store,self,run,n)
+                if _doc(inputs)!=node["inputs"] or ctx.seed(n)!=node["seed"]:
+                    raise IntegrityError("committed input or seed identity mismatch")
+                verify_outputs(self.store,ctx.nodes[n],inputs,_refs(node["outputs"]))
+        with self.store.transaction() as c:
+            cur=c.execute("UPDATE runs SET status='running',epoch=epoch+1 WHERE id=? AND status='interrupted' AND cancel_requested=0",(run,))
+            if cur.rowcount!=1:raise IntegrityError("resume race")
+            self._event(c,run,"run_resumed",payload={"state":"running"})
+            for n in plan.order:
+                state=record["nodes"][n]["state"]
+                if state=="interrupted":
+                    c.execute("UPDATE logical_nodes SET state='pending',diagnostic=NULL WHERE run_id=? AND node_id=?",(run,n))
+                    self._event(c,run,"node_resume_pending",n,payload={"state":"pending"})
+                elif state in SUCCESS:
+                    self._event(c,run,"node_resume_reused",n,payload={"state":state,"outputs":{k:v["semantic_digest"] for k,v in record["nodes"][n]["outputs"].items()}})
+        return run

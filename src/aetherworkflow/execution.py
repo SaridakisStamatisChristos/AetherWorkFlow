@@ -51,6 +51,7 @@ def run_sequential(store,plan):
     with store.owner():
         plan=verify_plan(store,plan)
         ctx=Context(plan);ledger=RunLedger(store)
+        ledger.recover()
         run=ledger.create(plan,"sequential_reference")
         states={n:"pending" for n in plan.order}
         for n in plan.order:

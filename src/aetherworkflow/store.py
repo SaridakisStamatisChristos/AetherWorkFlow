@@ -80,6 +80,8 @@ class Store:
                     c.execute("PRAGMA user_version=3");c.commit()
                     from .cache import SCHEMA_SQL as CACHE_SQL
                     c.executescript("BEGIN IMMEDIATE;"+CACHE_SQL+"PRAGMA user_version=4; COMMIT;")
+                from .ledger import RunLedger
+                RunLedger(self).recover()
         elif not _safe(self.db).is_file():
             raise IntegrityError("project database missing")
 
