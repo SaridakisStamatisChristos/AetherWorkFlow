@@ -1,6 +1,6 @@
 import json,threading,urllib.request,urllib.error
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 from aetherworkflow.webapp import Workstation
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def test_real_editor(local_server,tmp_path):
         page=browser.new_page(viewport={"width":1440,"height":960})
         external=[]
         page.on("request",lambda r:external.append(r.url) if not r.url.startswith(s.origin) else None)
-        page.goto(s.origin);page.wait_for_function("document.getElementById('status').textContent.includes('Ready')")
+        page.goto(s.origin);expect(page.locator("#status")).to_contain_text("Ready",timeout=30000)
         page.select_option("#operation","scalar.literal");page.fill("#node-id","a");page.click("#add-node")
         page.fill("#parameters",'{"value":9007199254740993}');page.click("#apply-params");page.wait_for_timeout(100)
         page.select_option("#operation","scalar.literal");page.fill("#node-id","b");page.click("#add-node")
@@ -35,15 +35,15 @@ def test_real_editor(local_server,tmp_path):
         page.select_option("#operation","scalar.add");page.fill("#node-id","sum");page.click("#add-node")
         page.select_option("#from-node","a");page.select_option("#to-node","sum");page.select_option("#to-port","left");page.click("#connect")
         page.select_option("#from-node","b");page.select_option("#to-port","left");page.click("#connect")
-        page.wait_for_function("document.getElementById('diagnostics').textContent.includes('already connected')")
+        expect(page.locator("#diagnostics")).to_contain_text("already connected",timeout=30000)
         page.locator("#edges button").last.click()
         page.select_option("#to-port","right");page.click("#connect")
-        page.wait_for_function("document.getElementById('validation-summary').textContent.includes('structurally valid')")
-        page.click("#save");page.wait_for_function("document.getElementById('status').textContent.startsWith('Saved revision')")
+        expect(page.locator("#validation-summary")).to_contain_text("structurally valid",timeout=30000)
+        page.click("#save");expect(page.locator("#status")).to_contain_text("Saved revision",timeout=30000)
         rid=page.input_value("#revision-id")
         assert s.workspace.revision(rid).workflow.nodes[0].parameters["value"]==9007199254740993
-        page.reload();page.wait_for_function("document.getElementById('status').textContent.includes('Ready')")
-        page.fill("#revision-id",rid);page.click("#load");page.wait_for_function("document.getElementById('status').textContent.startsWith('Opened')")
+        page.reload();expect(page.locator("#status")).to_contain_text("Ready",timeout=30000)
+        page.fill("#revision-id",rid);page.click("#load");expect(page.locator("#status")).to_contain_text("Opened",timeout=30000)
         assert page.locator("#nodes tr").count()==3
         page.get_by_role("button",name="Edit a",exact=True).click()
         assert "9007199254740993" in page.input_value("#parameters")
