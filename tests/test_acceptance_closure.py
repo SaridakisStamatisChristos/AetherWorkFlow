@@ -17,11 +17,12 @@ from aetherworkflow.bundles import verify_bundle
 def literal(value=2):
     return Workflow(nodes=[Node(id="n",operation_id="scalar.literal",parameters={"value":value})],targets=[OutputRef(node="n",port="value")])
 
-@pytest.mark.parametrize("kind",["schema_version","bool_version","operation_version","invalid_id","duplicate_id","extra_field"])
+@pytest.mark.parametrize("kind",["schema_version","bool_version","float_version","operation_version","invalid_id","duplicate_id","extra_field"])
 def test_closed_contract_versions_and_ids(kind):
     d=literal().document()
     if kind=="schema_version":d["schema_version"]=2
     elif kind=="bool_version":d["schema_version"]=True
+    elif kind=="float_version":d["schema_version"]=1.0
     elif kind=="operation_version":d["nodes"][0]["version"]="2"
     elif kind=="invalid_id":d["nodes"][0]["id"]="../n"
     elif kind=="duplicate_id":d["nodes"].append(copy.deepcopy(d["nodes"][0]))

@@ -1,6 +1,6 @@
 from typing import Annotated, Literal, Any
 from math import prod
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from .canonical import canonical, digest
 
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")]
@@ -107,10 +107,14 @@ class Workflow(Contract):
     edges: list[Edge] = Field(default_factory=list, max_length=5000)
     targets: list[OutputRef] = Field(default_factory=list, max_length=1000)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def strict_version(cls, value):
+        if type(value) is not int:
+            raise ValueError("schema version must be integer")
+        return value
     @model_validator(mode="after")
     def valid(self):
-        if type(self.schema_version) is not int:
-            raise ValueError("schema version must be integer")
         if len({n.id for n in self.nodes}) != len(self.nodes):
             raise ValueError("duplicate node ID")
         canonical(self.document())

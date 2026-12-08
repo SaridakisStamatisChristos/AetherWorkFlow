@@ -8,3 +8,5 @@ First matrix 48155388425: Windows 3.12 failed 13 of 127; both Ubuntu cells passe
 
 ## Third exact-source qualification
 Persisted viewport, inert group layout metadata, explicit browser replay and acceptance gap tests. Previous repaired matrix passed 129/129 in all four cells; requalify this new exact source, not a carried-forward green result.
+
+- Strict version validation repair: reject boolean and floating-point values before Pydantic Literal normalization. Retain all closure tests and rerun the complete native matrix.
