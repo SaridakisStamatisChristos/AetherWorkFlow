@@ -19,7 +19,7 @@ function serial(){
 function payload(){return {workflow_json:serial(),layout:state.layout,expected_revision:state.revision}}
 function checkpoint(){undo.push(clone(state));if(undo.length>50)undo.shift();redo=[];dirty=true}
 function change(fn){checkpoint();fn();render();message("Unsaved draft");scheduleDraft()}
-function setState(v){state=v;selected=null;undo=[];redo=[];dirty=false;view={x:0,y:0,w:900,h:550};render();message(state.revision?"Opened "+state.revision:"Inert draft; not executed")}
+function setState(v){resetDraftSession();state=v;selected=null;undo=[];redo=[];dirty=false;view={x:0,y:0,w:900,h:550};render();message(state.revision?"Opened "+state.revision:"Inert draft; not executed")}
 function option(value,label){const e=document.createElement("option");e.value=value;e.textContent=label??value;return e}
 function fill(el,values){const prev=el.value;el.replaceChildren(...values.map(v=>option(v.value,v.label)));if(values.some(v=>v.value===prev))el.value=prev}
 function palette(){
@@ -159,11 +159,12 @@ function renderEvidence(){
 }
 $("compare").onclick=()=>task(async()=>{if(!activeRun||!$("reference-run").value)throw Error("Select both runs");const q=new URLSearchParams({actual:activeRun,reference:$("reference-run").value,atol:$("atol").value,rtol:$("rtol").value});const v=await request("/api/compare?"+q);$("comparison").textContent=v.status+"\n"+v.exact_json});
 
-let draftId=crypto.randomUUID().replaceAll("-",""),draftTimer=null,reviewId=null;
+let draftId=crypto.randomUUID().replaceAll("-",""),draftTimers=new Map(),reviewId=null;
+function resetDraftSession(){draftId=crypto.randomUUID().replaceAll("-","")}
 function scheduleDraft(){
-  clearTimeout(draftTimer);
   const snapshot=clone(state),id=draftId;
-  draftTimer=setTimeout(()=>task(async()=>{await request("/api/draft",{id,project:snapshot});$("draft-status").textContent="Recovery draft saved · "+id}),250);
+  clearTimeout(draftTimers.get(id));
+  draftTimers.set(id,setTimeout(()=>{draftTimers.delete(id);task(async()=>{await request("/api/draft",{id,project:snapshot});$("draft-status").textContent="Recovery draft saved · "+id})},250));
 }
 $("draft-refresh").onclick=()=>task(async()=>{const v=await request("/api/drafts");$("draft-list").replaceChildren(...v.map(d=>button(d.graph_id+" · "+d.id.slice(0,10),()=>task(async()=>{if(dirty&&!confirm("Open another recovery draft?"))return;const x=await request("/api/draft?id="+d.id);setState(x.project);dirty=true;draftId=crypto.randomUUID().replaceAll("-","");render();message("Recovered draft; not executed")}))))});
 $("restore").onclick=()=>task(async()=>{if(dirty)throw Error("Preserve or save current draft before restore");if(!state.revision)throw Error("Open current revision before restore");setState(await request("/api/restore",{revision:$("restore-revision").value,expected_revision:state.revision}));await revisions()});
