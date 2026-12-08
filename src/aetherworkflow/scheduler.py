@@ -73,12 +73,17 @@ def _dispose(active,grace=0.2):
 
 def _message(active):
     if active.pipe_done:return
-    if active.recv.poll():
-        try:
-            active.message=loads(active.recv.recv_bytes(maxlength=MAX_JSON))
-        except (OSError,EOFError,ValueError):
-            active.message=None
-        active.pipe_done=True
+    # Windows PeekNamedPipe can report ERROR_BROKEN_PIPE from poll()
+    # before the child exit code is observable. Treat it as an ended
+    # channel, not a controller exception. The process is still joined
+    # and its real exit code drives the retry/terminal attempt decision.
+    try:
+        if not active.recv.poll():
+            return
+        active.message=loads(active.recv.recv_bytes(maxlength=MAX_JSON))
+    except (OSError,EOFError,ValueError):
+        active.message=None
+    active.pipe_done=True
 
 def _stage_outputs(active,message):
     if message.get("lease")!=active.attempt.lease or message.get("attempt_id")!=active.attempt.id:
@@ -199,7 +204,9 @@ def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None,_resume_r
                         if not retry_or_fail(n,a,bounded_error(exc),0.0,{},isinstance(exc,OSError)):terminal(n,"failed")
                 if not active:break
                 pipes=[a.recv for a in active.values() if not a.pipe_done]
-                if pipes:wait(pipes,timeout=0.02)
+                if pipes:
+                    try:wait(pipes,timeout=0.02)
+                    except (BrokenPipeError,EOFError):pass  # _message handles each ended channel
                 else:time.sleep(0.01)
                 for n,a in list(active.items()):
                     if check_cancel():return ledger.finish(run,plan.targets)

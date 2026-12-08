@@ -135,7 +135,10 @@ def export_bundle(store,record,path,comparison=None):
                 raw=store.read_blob(ref.digest,ref.size);decode(ref,raw);write(name,raw)
             manifest=_json({"format":"aetherworkflow-evidence","version":1,"entries":entries})
             z.writestr("manifest.json",manifest)
-        with open(tmp,"rb") as f:os.fsync(f.fileno())
+        # Windows FlushFileBuffers requires a writable handle. Preserve the
+        # durability barrier before verification and atomic no-clobber publication.
+        with open(tmp,"r+b") as f:
+            f.flush();os.fsync(f.fileno())
         verify_bundle(tmp);os.link(tmp,path);_syncdir(path.parent)
         return {"path":str(path),"id":sha(manifest),"size":path.stat().st_size,"entries":len(entries)}
     finally:

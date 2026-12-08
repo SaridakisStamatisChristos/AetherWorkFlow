@@ -1,3 +1,7 @@
 # Exact-SHA F5 request
 
 Run all four native installed-wheel qualification cells on this commit. No release tag or merge. F5 is not qualified until all observed results and hard acceptance clauses are reconciled.
+
+## Attempt 2 — Windows portability repair
+
+First matrix 48155388425: Windows 3.12 failed 13 of 127; both Ubuntu cells passed. Native worker pipe end and writable flush fixed, with explicit regression tests. Re-run all four cells on repaired SHA; do not recycle first-attempt green cells.
