@@ -25,7 +25,7 @@ def test_hostile_labels_and_diagnostic_parity(local_server,tmp_path):
         assert page.locator("#nodes img,#canvas image,#nodes script,#canvas script").count()==0
         with page.expect_response(lambda r:r.url.endswith("/api/validate") and r.request.method=="POST") as response:page.click("#validate")
         issues=ws.validate(w);assert response.value.json()["diagnostics"]==issues
-        assert page.locator("#diagnostics li").all_text_contents()==[d["path"]+" · "+d["message"] for d in issues]
+        expect(page.locator("#diagnostics li")).to_have_text([d["path"]+" · "+d["message"] for d in issues])
         page.click("#save");expect(page.locator("#status")).to_contain_text("Saved revision")
         rev=ws.revision(page.input_value("#revision-id"));assert rev.workflow.metadata==w.metadata
         assert rev.semantic_digest==connection_graph("temperature").semantic_digest
@@ -47,6 +47,7 @@ def test_unit_incomparability_and_shared_lineage(local_server):
         browser=p.chromium.launch();page=browser.new_page()
         ready(page,local_server.origin)
         page.click("#refresh-runs");page.select_option("#run-select",b.id)
+        expect(page.locator("#run-identity")).to_contain_text(b.id)
         expect(page.locator("#run-state")).to_contain_text("succeeded")
         page.select_option("#reference-run",a.id);page.click("#compare")
         expect(page.locator("#comparison-rows")).to_contain_text("incomparable")
@@ -79,13 +80,20 @@ def test_keyboard_edit_corruption_and_prior_evidence(local_server,tmp_path):
         save=page.get_by_role("button",name="Save revision",exact=True)
         save.focus();page.keyboard.press("Enter");expect(page.locator("#status")).to_contain_text("Saved revision")
         assert ws.revision(page.input_value("#revision-id")).workflow.nodes[0].parameters["value"]==7
-        page.click("#refresh-runs");page.select_option("#run-select",bad.id)
+        page.click("#refresh-runs");page.select_option("#run-select",good.id)
+        expect(page.locator("#run-identity")).to_contain_text(good.id)
+        row(page,"n").get_by_role("button").click();expect(page.locator("#artifact-rows")).to_have_text("42")
+        page.select_option("#run-select",bad.id)
+        expect(page.locator("#run-identity")).to_contain_text(bad.id)
         expect(row(page,"n")).to_contain_text("succeeded")
         row(page,"n").get_by_role("button").click()
         expect(page.locator("#status")).to_contain_text("artifact hash mismatch")
+        expect(page.locator("#artifact-id")).to_contain_text("Artifact unavailable")
+        expect(page.locator("#artifact-rows")).to_be_empty()
+        expect(page.locator("#trace")).to_be_disabled()
         page.select_option("#run-select",good.id)
         expect(page.locator("#run-identity")).to_contain_text(good.id)
-        row(page,"n").get_by_role("button").click();expect(page.locator("#artifact-text")).to_contain_text("42")
+        row(page,"n").get_by_role("button").click();expect(page.locator("#artifact-rows")).to_have_text("42")
         with page.expect_download() as download:page.get_by_role("link",name="Download ZIP").click()
         path=tmp_path/"prior.zip";download.value.save_as(path)
         v=verify_bundle(path);assert v["run_id"]==good.id and v["integrity"]=="verified"

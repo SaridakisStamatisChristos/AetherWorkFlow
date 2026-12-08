@@ -137,15 +137,27 @@ async function poll(){
     if(j?.replay&&followJob===j.id)$("bundle-replay-result").textContent="Fresh no-cache replay: "+j.replay.comparison.status+" · reference "+j.replay.reference_run;
     const rows=await refreshRuns();
     if(!activeRun&&rows.length&&!(followJob&&j?.state==="starting"))chooseRun(j?.run_id||rows[0].id);
-    if(activeRun){$("run-select").value=activeRun;showRun(await request("/api/run?id="+encodeURIComponent(activeRun)+"&after="+cursor))}
+    if(activeRun){const run=activeRun;$("run-select").value=run;const snapshot=await request("/api/run?id="+encodeURIComponent(run)+"&after="+cursor);if(activeRun===run)showRun(snapshot)}
   }catch(e){message("Run status unavailable: "+e.message)}finally{polling=false}
 }
 setInterval(poll,500);
 
-let inspected=null,traceTarget=null;
+let inspected=null,traceTarget=null,artifactRequest=0;
+function clearArtifact(){
+  inspected=null;traceTarget=null;
+  for(const id of ["artifact-head","artifact-rows","lineage-svg"])$(id).replaceChildren();
+  for(const id of ["artifact-schema","artifact-text","artifact-page","lineage"])$(id).textContent="";
+  const image=$("artifact-image");image.hidden=true;image.removeAttribute("src");
+  for(const id of ["trace","artifact-next","artifact-prev"])$(id).disabled=true;
+}
 async function showArtifact(id,offset=0,target=null){
-  if(target)traceTarget=target;
-  const v=await request("/api/artifact?id="+encodeURIComponent(id)+"&offset="+offset);
+  const wanted=target||traceTarget,serial=++artifactRequest;
+  clearArtifact();$("artifact-id").textContent="Verifying artifact "+id;
+  let v;
+  try{v=await request("/api/artifact?id="+encodeURIComponent(id)+"&offset="+offset)}
+  catch(e){if(serial!==artifactRequest)return;$("artifact-id").textContent="Artifact unavailable: "+e.message+" · Inspect another committed artifact or restore verified bytes.";throw e}
+  if(serial!==artifactRequest)return;
+  traceTarget=wanted;
   inspected=v;$("artifact-id").textContent="Semantic SHA-256 "+v.semantic_digest+" · raw SHA-256 "+v.raw_digest+" · "+v.size+" bytes";
   $("artifact-schema").textContent=v.schema_json;
   const head=document.createElement("tr");head.append(...v.columns.map(c=>text("th",c)));$("artifact-head").replaceChildren(head);
