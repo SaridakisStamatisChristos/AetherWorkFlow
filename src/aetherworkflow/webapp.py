@@ -31,6 +31,9 @@ class Workstation(ThreadingHTTPServer):
         self.workspace=Workspace.open(root)
         self.token=secrets.token_urlsafe(32)
         self.job_lock=threading.Lock();self.job=None;self.job_thread=None
+        from .drafts import DraftStore
+        self.drafts=DraftStore(self.workspace.store.root)
+        self.uploads=Path(tempfile.mkdtemp(prefix='aether-review-'))
         super().__init__(("127.0.0.1",port),Handler)
         self.origin="http://127.0.0.1:"+str(self.server_port)
         self.expected_host="127.0.0.1:"+str(self.server_port)
@@ -45,6 +48,8 @@ class Workstation(ThreadingHTTPServer):
         if path=="/api/compare":
             v=ws.compare(q["actual"][0],q["reference"][0],atol=float(q.get("atol",["0"])[0]),rtol=float(q.get("rtol",["0"])[0]))
             return {"status":v["status"],"environment_equal":v["environment_equal"],"exact_json":_json(v).decode()}
+        if path=="/api/drafts":return self.drafts.list()
+        if path=="/api/draft":return self.drafts.read(q["id"][0])
         if path=="/api/session":return {"token":self.token}
         if path=="/api/operations":return ws.operations()
         if path=="/api/revision":return _revision(ws.revision(q["id"][0]))
@@ -60,6 +65,11 @@ class Workstation(ThreadingHTTPServer):
         raise LookupError("unknown endpoint")
     def post_api(self,path,data):
         ws=self.workspace
+        if path=="/api/draft":return self.drafts.save(data["id"],data["project"])
+        if path=="/api/restore":return _revision(ws.restore(data["revision"],data["expected_revision"]))
+        if path=="/api/bundle/import":
+            p=self.upload_path(data["id"]);imported=ws.import_bundle(p)
+            return {"project":project(Workflow.model_validate(imported["workflow"]),Layout.model_validate(imported["layout"])),"id":imported["id"],"execution_performed":False}
         if path=="/api/plan":return self.plan_preview(self.compile_request(data))
         if path=="/api/run":
             plan=self.compile_request(data)
@@ -92,6 +102,11 @@ class Workstation(ThreadingHTTPServer):
             return {"fields":fields,"unknown":[k for k in params if k not in schema.get("properties",{})]}
         raise LookupError("unknown endpoint")
 
+    def upload_path(self,id):
+        if not isinstance(id,str) or not re.fullmatch(r"[a-f0-9]{32}",id):raise ValueError("invalid review ID")
+        p=self.uploads/(id+".zip")
+        if not p.is_file():raise ValueError("review not found")
+        return p
     def compile_request(self,data):
         seed=data.get("seed")
         if seed is not None:
@@ -144,6 +159,8 @@ class Workstation(ThreadingHTTPServer):
                 except (ValueError,OSError):pass
             thread.join(timeout=130)
         super().server_close()
+        import shutil
+        shutil.rmtree(self.uploads,ignore_errors=True)
 
 class Handler(BaseHTTPRequestHandler):
     server_version="AetherWorkflow"
@@ -217,7 +234,28 @@ class Handler(BaseHTTPRequestHandler):
         try:
             u=urlsplit(self.path)
             if u.scheme or u.netloc or u.query:raise ValueError("relative endpoint required")
-            self._data(self.server.post_api(u.path,self._body()))
+            if u.path in ("/api/bundle/upload","/api/source/upload"):
+                lengths=self.headers.get_all("Content-Length") or []
+                if len(lengths)!=1 or not lengths[0].isdigit() or self.headers.get("Transfer-Encoding") is not None:raise ValueError("exact content length required")
+                n=int(lengths[0]);bound=128*1024*1024 if u.path=="/api/bundle/upload" else 32*1024*1024
+                if n>bound:raise OverflowError("upload exceeds browser bound")
+                if self.headers.get_content_type()!="application/octet-stream":raise ValueError("binary upload required")
+                raw=self.rfile.read(n)
+                if len(raw)!=n:raise ValueError("truncated upload")
+                if u.path=="/api/source/upload":
+                    from .contracts import Schema
+                    ref=self.server.workspace.store.put(raw,Schema(kind="raw"),origin="browser-upload")
+                    self._data({"reference_json":canonical(ref.document()).decode()})
+                else:
+                    from .bundles import verify_bundle
+                    if len(list(self.server.uploads.iterdir()))>=8:raise OverflowError("review queue full; restart service")
+                    id=uuid.uuid4().hex;p=self.server.uploads/(id+".zip")
+                    try:
+                        p.write_bytes(raw);v=verify_bundle(p)
+                    except Exception:
+                        p.unlink(missing_ok=True);raise
+                    self._data({"review_id":id,"verification":v})
+            else:self._data(self.server.post_api(u.path,self._body()))
         except Exception as exc:self._dispatch_error(exc)
     def do_OPTIONS(self):self._error(403,"cross-origin access disabled")
     def do_HEAD(self):self._error(405,"method disabled")

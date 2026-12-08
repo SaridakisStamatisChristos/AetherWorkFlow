@@ -2,3 +2,5 @@
 .execution-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.inline{flex-direction:row;align-items:center;font-weight:400}.inline input{width:auto}progress{width:100%;height:17px;accent-color:#287eaa}#targets button{margin:4px}#run-identity{overflow-wrap:anywhere}#run-summary{font-size:13px;font-weight:600}#run-nodes td:last-child button{display:block;max-width:230px;overflow-wrap:anywhere}@media(max-width:680px){.execution-grid{grid-template-columns:1fr}}
 
 #evidence-inspector{margin-top:12px}#artifact-id{overflow-wrap:anywhere}#artifact-image{max-width:100%;height:auto}#downloads a{display:inline-block;margin:5px;padding:8px;color:#245f91;border:1px solid #aebccd;border-radius:4px}#artifact-rows td{white-space:pre-wrap}
+
+#project-home{margin-top:12px}#draft-list button{margin:4px}
