@@ -2,7 +2,8 @@
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlsplit,parse_qs
 from importlib.resources import files
-import secrets,socket,threading,uuid,copy,re
+import secrets,socket,threading,uuid,copy,re,tempfile
+from pathlib import Path
 from .service import Workspace
 from .contracts import Workflow,Layout
 from .canonical import canonical,loads
@@ -35,6 +36,15 @@ class Workstation(ThreadingHTTPServer):
         self.expected_host="127.0.0.1:"+str(self.server_port)
     def get_api(self,path,q):
         ws=self.workspace
+        if path=="/api/artifact":
+            from .inspectors import preview
+            return preview(ws.store,q["id"][0],int(q.get("offset",["0"])[0]),int(q.get("limit",["50"])[0]))
+        if path=="/api/lineage":
+            v=ws.lineage(q["run"][0],q["node"][0],q["port"][0])
+            return {"nodes":[{"id":n["id"],"state":n["state"],"operation":n["operation"],"cache_origin":n["cache_origin"]} for n in v["nodes"]],"edges":v["edges"],"exact_json":_json(v).decode()}
+        if path=="/api/compare":
+            v=ws.compare(q["actual"][0],q["reference"][0],atol=float(q.get("atol",["0"])[0]),rtol=float(q.get("rtol",["0"])[0]))
+            return {"status":v["status"],"environment_equal":v["environment_equal"],"exact_json":_json(v).decode()}
         if path=="/api/session":return {"token":self.token}
         if path=="/api/operations":return ws.operations()
         if path=="/api/revision":return _revision(ws.revision(q["id"][0]))
@@ -183,6 +193,23 @@ class Handler(BaseHTTPRequestHandler):
             if u.path in STATIC:
                 name,mime=STATIC[u.path]
                 self._send(200,files("aetherworkflow").joinpath("static",name).read_bytes(),mime)
+            elif u.path=="/api/image":
+                ref=self.server.workspace.store.ref(parse_qs(u.query)["id"][0])
+                if ref.schema_.kind!="image":raise ValueError("not an image artifact")
+                self._send(200,self.server.workspace.read(ref),"image/png")
+            elif u.path=="/api/download":
+                q=parse_qs(u.query,max_num_fields=4);run=q["run"][0];fmt=q["format"][0]
+                ws=self.server.workspace
+                if fmt=="html":body=ws.report(run).encode();mime="text/html; charset=utf-8"
+                elif fmt=="json":body=_json(ws.status(run).document());mime="application/json"
+                elif fmt=="zip":
+                    with tempfile.TemporaryDirectory() as d:
+                        p=Path(d)/"evidence.zip";ws.export_bundle(run,p)
+                        if p.stat().st_size>128*1024*1024:raise OverflowError("browser download bound; use CLI")
+                        body=p.read_bytes()
+                    mime="application/zip"
+                else:raise ValueError("unsupported download format")
+                self._send(200,body,mime,{"Content-Disposition":'attachment; filename="aether-evidence.'+fmt+'"'})
             else:self._data(self.server.get_api(u.path,parse_qs(u.query,max_num_fields=16)))
         except Exception as exc:self._dispatch_error(exc)
     def do_POST(self):

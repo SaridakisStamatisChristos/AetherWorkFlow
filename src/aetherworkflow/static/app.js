@@ -107,7 +107,8 @@ for(const id of ["workers","seed","timeout","no-cache"])$(id).addEventListener("
 $("compile").addEventListener("click",()=>task(async()=>{if(dirty||!state.revision)throw Error("Save the draft before compiling");const p=planPayload();const v=await request("/api/plan",p);preview={...v,signature:JSON.stringify(p)};$("plan-preview").textContent="Plan "+v.plan_id+"\nRevision "+v.revision+"\nClosure: "+v.selection.order.join(" → ")+"\n"+JSON.stringify(v.estimates,null,2);renderExecution();message("Frozen plan compiled; not executed")}));
 $("run").addEventListener("click",()=>task(async()=>{const p=planPayload();if(dirty||!preview||preview.signature!==JSON.stringify(p))throw Error("Compile the current saved revision");const j=await request("/api/run",{...p,plan_id:preview.plan_id});followJob=j.id;activeRun=null;$("run-state").textContent="Starting local controller…";if(j.run_id)chooseRun(j.run_id);await poll()}));
 function chooseRun(id){if(id===activeRun)return;activeRun=id;cursor=0;eventLines=[];currentSnapshot=null}
-async function refreshRuns(){const rows=await request("/api/runs");fill($("run-select"),rows.map(r=>({value:r.id,label:r.status+" · "+r.id.slice(0,12)})));if(activeRun&&rows.some(r=>r.id===activeRun))$("run-select").value=activeRun;return rows}
+let availableRuns=[];
+async function refreshRuns(){const rows=await request("/api/runs");availableRuns=rows;fill($("run-select"),rows.map(r=>({value:r.id,label:r.status+" · "+r.id.slice(0,12)})));if(activeRun&&rows.some(r=>r.id===activeRun))$("run-select").value=activeRun;return rows}
 $("refresh-runs").addEventListener("click",()=>task(refreshRuns));
 $("run-select").addEventListener("change",()=>{followJob=null;chooseRun($("run-select").value);task(poll)});
 $("cancel").addEventListener("click",()=>task(async()=>{if(!activeRun)throw Error("No active run");await request("/api/cancel",{run_id:activeRun});message("Cancellation requested; awaiting controller acknowledgement");await poll()}));
@@ -117,7 +118,7 @@ function showRun(r){
   $("run-identity").textContent="Run "+r.id+" · Frozen revision "+r.revision+" · Plan "+r.plan_id;
   $("run-summary").textContent="Attempts: "+r.summary.attempts+" · Cache hits: "+r.summary.cache_hits+" · "+Object.entries(r.summary.state_counts).map(([k,v])=>k+": "+v).join(" · ");
   $("cancel").disabled=!["queued","running"].includes(r.status);$("resume").disabled=r.status!=="interrupted";
-  $("run-nodes").replaceChildren(...r.nodes.map(n=>{const tr=document.createElement("tr"),out=document.createElement("td");for(const p of n.outputs)out.append(button(p.port+" · "+p.kind+" ["+p.unit+"]",()=>typeof showArtifact==="function"?task(()=>showArtifact(p.digest)):message("Artifact "+p.digest)));if(!n.outputs.length)out.textContent="No committed output";tr.append(text("td",n.id),text("td",n.state),text("td",n.diagnostic||""),out);return tr}));
+  $("run-nodes").replaceChildren(...r.nodes.map(n=>{const tr=document.createElement("tr"),out=document.createElement("td");for(const p of n.outputs)out.append(button(p.port+" · "+p.kind+" ["+p.unit+"]",()=>typeof showArtifact==="function"?task(()=>showArtifact(p.digest,0,{run:r.id,node:n.id,port:p.port})):message("Artifact "+p.digest)));if(!n.outputs.length)out.textContent="No committed output";tr.append(text("td",n.id),text("td",n.state),text("td",n.diagnostic||""),out);return tr}));
   $("attempts").replaceChildren(...r.attempts.map(a=>{const tr=document.createElement("tr");tr.append(text("td",a.node),text("td",a.id.slice(0,10)),text("td",a.status),text("td",a.elapsed===null?"—":a.elapsed.toFixed(3)));return tr}));
   for(const e of r.events)eventLines.push(e.seq+" · "+e.kind+" · "+(e.node||"")+" "+e.payload_json);
   if(eventLines.length>200)eventLines=eventLines.slice(-200);cursor=r.cursor;$("events").textContent=eventLines.join("\n");
@@ -135,3 +136,25 @@ async function poll(){
   }catch(e){message("Run status unavailable: "+e.message)}finally{polling=false}
 }
 setInterval(poll,500);
+
+let inspected=null,traceTarget=null;
+async function showArtifact(id,offset=0,target=null){
+  if(target)traceTarget=target;
+  const v=await request("/api/artifact?id="+encodeURIComponent(id)+"&offset="+offset);
+  inspected=v;$("artifact-id").textContent="Semantic SHA-256 "+v.semantic_digest+" · raw SHA-256 "+v.raw_digest+" · "+v.size+" bytes";
+  $("artifact-schema").textContent=v.schema_json;
+  const head=document.createElement("tr");head.append(...v.columns.map(c=>text("th",c)));$("artifact-head").replaceChildren(head);
+  $("artifact-rows").replaceChildren(...v.rows.map(row=>{const tr=document.createElement("tr");tr.append(...row.map(cell=>text("td",cell)));return tr}));
+  $("artifact-text").textContent=v.text||"";
+  const image=$("artifact-image");image.hidden=v.kind!=="image";if(!image.hidden)image.src="/api/image?id="+encodeURIComponent(id);else image.removeAttribute("src");
+  $("artifact-page").textContent=v.total?((v.offset+1)+"–"+Math.min(v.offset+v.limit,v.total)+" / "+v.total):"";
+  $("artifact-prev").disabled=v.offset===0;$("artifact-next").disabled=v.offset+v.limit>=v.total;$("trace").disabled=!traceTarget;
+}
+$("artifact-prev").onclick=()=>task(()=>showArtifact(inspected.semantic_digest,Math.max(0,inspected.offset-inspected.limit)));
+$("artifact-next").onclick=()=>task(()=>showArtifact(inspected.semantic_digest,inspected.offset+inspected.limit));
+$("trace").onclick=()=>task(async()=>{if(!traceTarget)return;const q=new URLSearchParams(traceTarget);const v=await request("/api/lineage?"+q);$("lineage").textContent=v.exact_json});
+function renderEvidence(){
+  fill($("reference-run"),availableRuns.map(r=>({value:r.id,label:r.status+" · "+r.id.slice(0,12)})));
+  $("downloads").replaceChildren(...["zip","html","json"].map(fmt=>{const a=text("a","Download "+fmt.toUpperCase());a.href="/api/download?"+new URLSearchParams({run:activeRun,format:fmt});a.download="aether-evidence."+fmt;return a}));
+}
+$("compare").onclick=()=>task(async()=>{if(!activeRun||!$("reference-run").value)throw Error("Select both runs");const q=new URLSearchParams({actual:activeRun,reference:$("reference-run").value,atol:$("atol").value,rtol:$("rtol").value});const v=await request("/api/compare?"+q);$("comparison").textContent=v.status+"\n"+v.exact_json});
