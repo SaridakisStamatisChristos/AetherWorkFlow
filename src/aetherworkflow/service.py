@@ -72,6 +72,15 @@ class Workspace:
     def report(self,run):
         from .evidence import report
         return report(self.store,self.status(run))
+    def export_bundle(self,run,path,comparison=None):
+        from .bundles import export_bundle
+        return export_bundle(self.store,self.status(run),path,comparison)
+    def import_bundle(self,path):
+        from .bundles import rehydrate
+        return rehydrate(self.store,path)
+    def replay(self,path,*,atol=0.0,rtol=0.0):
+        from .bundles import replay
+        return replay(self,path,atol=atol,rtol=rtol)
     def operations(self):
         return operation_inventory()
     def read(self,ref):

@@ -132,6 +132,8 @@ def decode(ref,raw):
         f.seek(0)
         return _array(np.load(f,allow_pickle=False,max_header_size=10000),schema)
     if ref.format=="arrow-ipc":
+        from .arrow_guard import preflight
+        preflight(raw)
         with pa.ipc.open_file(pa.BufferReader(raw)) as reader:
             if reader.num_record_batches>100000 or len(reader.schema)>128:
                 raise ValueError("Arrow batch/column bound")

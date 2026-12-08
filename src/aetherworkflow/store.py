@@ -62,7 +62,7 @@ class Store:
                     _safe(p).mkdir(parents=True,exist_ok=True)
                 with self.connection() as c:
                     v=c.execute("PRAGMA user_version").fetchone()[0]
-                    if v not in (0,1,2,3,4):
+                    if v not in (0,1,2,3,4,5):
                         raise IntegrityError("unsupported database schema")
                     c.executescript("""
                     BEGIN IMMEDIATE;
@@ -80,6 +80,8 @@ class Store:
                     c.execute("PRAGMA user_version=3");c.commit()
                     from .cache import SCHEMA_SQL as CACHE_SQL
                     c.executescript("BEGIN IMMEDIATE;"+CACHE_SQL+"PRAGMA user_version=4; COMMIT;")
+                    from .bundles import SCHEMA_SQL as BUNDLE_SQL
+                    c.executescript("BEGIN IMMEDIATE;"+BUNDLE_SQL+"PRAGMA user_version=5; COMMIT;")
                 from .ledger import RunLedger
                 RunLedger(self).recover()
         elif not _safe(self.db).is_file():

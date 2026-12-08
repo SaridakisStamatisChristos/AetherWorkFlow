@@ -25,11 +25,18 @@ def main(argv=None):
     cp=sub.add_parser("compare");cp.add_argument("actual");cp.add_argument("reference");cp.add_argument("--atol",type=float,default=0.0);cp.add_argument("--rtol",type=float,default=0.0)
     li=sub.add_parser("lineage");li.add_argument("run");li.add_argument("node");li.add_argument("port")
     rp=sub.add_parser("report");rp.add_argument("run");rp.add_argument("path")
+    exp=sub.add_parser("export");exp.add_argument("run");exp.add_argument("--format",choices=["html","json","zip","svg"],required=True);exp.add_argument("--output",required=True)
+    ver=sub.add_parser("verify");ver.add_argument("bundle")
+    imp=sub.add_parser("import");imp.add_argument("bundle")
+    rep=sub.add_parser("replay");rep.add_argument("bundle");rep.add_argument("--no-cache",action="store_true",required=True);rep.add_argument("--atol",type=float,default=0.0);rep.add_argument("--rtol",type=float,default=0.0)
     args=parser.parse_args(argv)
     code=0
     try:
         if args.command=="doctor":
             result=doctor()
+        elif args.command=="verify":
+            from .bundles import verify_bundle
+            result=verify_bundle(args.bundle)
         elif args.command=="operations":
             result=operation_inventory()
         elif args.command=="diagnostic" and not args.persist:
@@ -54,6 +61,17 @@ def main(argv=None):
                     result=ws.compare(args.actual,args.reference,atol=args.atol,rtol=args.rtol)
                 elif args.command=="lineage":
                     result=ws.lineage(args.run,args.node,args.port)
+                elif args.command=="export":
+                    from pathlib import Path
+                    from .evidence import graph_svg
+                    if args.format=="zip":result=ws.export_bundle(args.run,args.output)
+                    else:
+                        value=ws.report(args.run) if args.format=="html" else graph_svg(ws.status(args.run)) if args.format=="svg" else json.dumps(ws.status(args.run).document(),ensure_ascii=False,allow_nan=False)
+                        Path(args.output).write_text(value,encoding="utf-8");result={"path":args.output}
+                elif args.command=="import":result=ws.import_bundle(args.bundle)
+                elif args.command=="replay":
+                    result=ws.replay(args.bundle,atol=args.atol,rtol=args.rtol)
+                    code=0 if result["run"]["status"]=="succeeded" else 3
                 elif args.command=="report":
                     from pathlib import Path
                     path=Path(args.path);path.write_text(ws.report(args.run),encoding="utf-8")
