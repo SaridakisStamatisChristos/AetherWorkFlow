@@ -5,3 +5,6 @@ Run all four native installed-wheel qualification cells on this commit. No relea
 ## Attempt 2 — Windows portability repair
 
 First matrix 48155388425: Windows 3.12 failed 13 of 127; both Ubuntu cells passed. Native worker pipe end and writable flush fixed, with explicit regression tests. Re-run all four cells on repaired SHA; do not recycle first-attempt green cells.
+
+## Third exact-source qualification
+Persisted viewport, inert group layout metadata, explicit browser replay and acceptance gap tests. Previous repaired matrix passed 129/129 in all four cells; requalify this new exact source, not a carried-forward green result.
