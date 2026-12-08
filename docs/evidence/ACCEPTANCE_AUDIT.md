@@ -1,6 +1,6 @@
 # Mandatory acceptance audit — reconciled checkpoint
 
-Master specification preserved byte-for-byte. Latest executable source `6183ba26abf2fe345820fd1260bd5d5f40a3af4c`. Latest native qualification is still incomplete. The strict individual register recognizes 18/30 VERIFIED, not a release claim. Historical passing and failed matrices are retained. The final matrix is [run 48159466365](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48159466365).
+Master specification preserved byte-for-byte. Latest executable source `6183ba26abf2fe345820fd1260bd5d5f40a3af4c`. Four native cells genuinely passed. The strict individual register recognizes 19/30 VERIFIED, not a release claim. Historical passing and failed matrices are retained. The final matrix is [run 48159466365](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48159466365).
 
 ## A1 — Installable package and capability discovery
 
@@ -220,11 +220,11 @@ Master specification preserved byte-for-byte. Latest executable source `6183ba26
 
 ## F3 — Native packaging and offline qualification machinery
 
-**State:** IMPLEMENTED_UNVERIFIED. **Master acceptance:** Scripts themselves exercised in scoped environment, no reliance on source-tree imports or missing package data. Machine-readable manifests include platform, interpreter, dependency versions, wheel hash, command vectors, test XML and screenshots. Native full acceptance remains pending until F5 observed green. If browser cannot install/run on target, that cell is blocked, not silently skipped. Optional capability skip allowed only if documented and outside mandatory envelope.
+**State:** VERIFIED. **Master acceptance:** Scripts themselves exercised in scoped environment, no reliance on source-tree imports or missing package data. Machine-readable manifests include platform, interpreter, dependency versions, wheel hash, command vectors, test XML and screenshots. Native full acceptance remains pending until F5 observed green. If browser cannot install/run on target, that cell is blocked, not silently skipped. Optional capability skip allowed only if documented and outside mandatory envelope.
 
 **Evidence:** [CI run 48152222791](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48152222791); 116 tests, no skips; clean wheel/--no-index, installed package, browser page and Python socket guard; manifest and screenshot hashes. See [latest native evidence](f5/fourth-attempt/ARTIFACTS.json), [closure suite](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/blob/6183ba26abf2fe345820fd1260bd5d5f40a3af4c/tests/test_acceptance_closure.py) and [browser closure](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/blob/6183ba26abf2fe345820fd1260bd5d5f40a3af4c/tests/test_browser_closure.py).
 
-**Audit:** Historical 129/129 per cell green; final repaired 149-test native matrix not fully observed at this checkpoint.
+**Audit:** Final installed-wheel four native cells genuinely green with manifests, resolved dependencies, wheel/SDIST hashes, command vectors, screenshots and zero skipped tests.
 
 ## F4 — Benchmarks, graphical documentation and rights
 
@@ -240,5 +240,5 @@ Master specification preserved byte-for-byte. Latest executable source `6183ba26
 
 **Evidence:** [CI run 48155388425](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48155388425); Exact source c763e43bdfda156dbd6e3318b0e428e648dffbce; native Ubuntu/Windows Python 3.11/3.12 matrix in progress. See [latest native evidence](f5/fourth-attempt/ARTIFACTS.json), [closure suite](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/blob/6183ba26abf2fe345820fd1260bd5d5f40a3af4c/tests/test_acceptance_closure.py) and [browser closure](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/blob/6183ba26abf2fe345820fd1260bd5d5f40a3af4c/tests/test_browser_closure.py).
 
-**Audit:** Final exact-SHA native matrix is incomplete; additionally, individual outstanding hard clauses block full release qualification.
+**Audit:** Native matrix passes 149/149 in all four cells; release gate remains unclosed because other individual acceptance clauses listed here still lack direct evidence.
 

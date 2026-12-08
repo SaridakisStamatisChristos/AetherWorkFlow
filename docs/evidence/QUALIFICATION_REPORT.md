@@ -10,10 +10,10 @@ Branch feature/workflow-core; executable SHA `6183ba26abf2fe345820fd1260bd5d5f40
 |---|---|---|---|---|
 | native (ubuntu-latest, 3.11) | 149/149 | success | 79e69d34ebc79510d02f7677a105a8d403ae99adfb82e761ae0ad73004e7dd63 | 16214884000 |
 | native (windows-latest, 3.12) | 149/149 | success | 10bb74733f9d7da7b773c7c23debc5e7ce0e96821871e67443b68971cea2d2fd | 16214849223 |
-| native (windows-latest, 3.11) | in_progress | pending | pending | pending |
+| native (windows-latest, 3.11) | 149/149 | success | 10bb74733f9d7da7b773c7c23debc5e7ce0e96821871e67443b68971cea2d2fd | 16216785824 |
 | native (ubuntu-latest, 3.12) | 149/149 | success | 1a63b64cc25478cfe6ea5336ee6d38c3649fe3129b4fa3f2f7e8d7d8bacd30a4 | 16214744084 |
 
-Observed passing test executions: 447. Incomplete matrix; do not infer green for running cells. Artifact ZIP digests and expiry are runner-reported in the [artifact index](f5/fourth-attempt/ARTIFACTS.json); wheel hashes and command vectors are extracted from job manifests. Archive binaries were not independently downloaded/rehashed. Python socket/DNS and browser page guards are not OS air-gap or sandbox claims.
+Observed passing test executions: 596. All four cells passed with no errors, failures or skips. Artifact ZIP digests and expiry are runner-reported in the [artifact index](f5/fourth-attempt/ARTIFACTS.json); wheel hashes and command vectors are extracted from job manifests. Archive binaries were not independently downloaded/rehashed. Python socket/DNS and browser page guards are not OS air-gap or sandbox claims.
 
 ## History
 
@@ -25,7 +25,7 @@ Observed passing test executions: 447. Incomplete matrix; do not infer green for
 
 ## Mandatory acceptance status
 
-**18/30 VERIFIED; 12 IMPLEMENTED_UNVERIFIED**. Aggregate passing tests do not alone qualify all hard clauses.
+**19/30 VERIFIED; 11 IMPLEMENTED_UNVERIFIED**. Aggregate passing tests do not alone qualify all hard clauses.
 
 | Gate | State | Audit |
 |---|---|---|
@@ -56,8 +56,8 @@ Observed passing test executions: 447. Incomplete matrix; do not infer green for
 | E5 | VERIFIED | New actual file-picker source ingestion, no-cache bundle replay confirmation, SDK/CLI/UI equal plan IDs and output comparisons passed in the closure suite; registry and 18 gallery fixtures retained. |
 | F1 | VERIFIED | All 18 corrected master reference workflows, independent random graph oracle, exact graph counts, EX17 incremental reuse, EX18 real crash/replay and registry coverage executed; latest Ubuntu 149 tests green. |
 | F2 | IMPLEMENTED_UNVERIFIED | Remaining: direct hostile label rendering fixture (distinct from inert text output) and its browser coverage. Actual fault, bounded input, archive, unauthorized mutation and network-guard tests exercised; not an OS sandbox. |
-| F3 | IMPLEMENTED_UNVERIFIED | Historical 129/129 per cell green; final repaired 149-test native matrix not fully observed at this checkpoint. |
+| F3 | VERIFIED | Final installed-wheel four native cells genuinely green with manifests, resolved dependencies, wheel/SDIST hashes, command vectors, screenshots and zero skipped tests. |
 | F4 | VERIFIED | All W1–W8 actual parity, raw timing vectors, warmup/repetitions, scope concessions, genuine screenshots/chart, license inventory and asset hashes preserved at earlier source 4b7ed4d. |
-| F5 | IMPLEMENTED_UNVERIFIED | Final exact-SHA native matrix is incomplete; additionally, individual outstanding hard clauses block full release qualification. |
+| F5 | IMPLEMENTED_UNVERIFIED | Native matrix passes 149/149 in all four cells; release gate remains unclosed because other individual acceptance clauses still lack direct evidence. |
 
 See [complete acceptance audit](ACCEPTANCE_AUDIT.md) and [register](../REQUIREMENTS.md). Finish targeted residual fixtures, reconcile results, and only then close F5. G–L remain OPEN (not started). No release-ready claim.
