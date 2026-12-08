@@ -22,6 +22,9 @@ def main(argv=None):
     re=sub.add_parser("resume");re.add_argument("run")
     ca=sub.add_parser("cancel");ca.add_argument("run")
     run=sub.add_parser("run");run.add_argument("workflow");run.add_argument("--target",action="append");run.add_argument("--seed",type=int);run.add_argument("--workers",type=int,default=2);run.add_argument("--no-cache",action="store_true")
+    cp=sub.add_parser("compare");cp.add_argument("actual");cp.add_argument("reference");cp.add_argument("--atol",type=float,default=0.0);cp.add_argument("--rtol",type=float,default=0.0)
+    li=sub.add_parser("lineage");li.add_argument("run");li.add_argument("node");li.add_argument("port")
+    rp=sub.add_parser("report");rp.add_argument("run");rp.add_argument("path")
     args=parser.parse_args(argv)
     code=0
     try:
@@ -47,6 +50,14 @@ def main(argv=None):
                     result=ws.cancel(args.run)
                 elif args.command=="resume":
                     result=ws.resume(args.run).document();code=0 if result["status"]=="succeeded" else 3
+                elif args.command=="compare":
+                    result=ws.compare(args.actual,args.reference,atol=args.atol,rtol=args.rtol)
+                elif args.command=="lineage":
+                    result=ws.lineage(args.run,args.node,args.port)
+                elif args.command=="report":
+                    from pathlib import Path
+                    path=Path(args.path);path.write_text(ws.report(args.run),encoding="utf-8")
+                    result={"path":str(path)}
                 elif args.command=="status":
                     result=ws.status(args.run).document()
                 elif args.command=="run":

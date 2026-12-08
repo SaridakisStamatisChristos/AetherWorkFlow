@@ -63,6 +63,15 @@ class Workspace:
     def status(self,run):
         from .ledger import RunLedger
         return RunLedger(self.store).record(run)
+    def compare(self,actual,reference,pairs=None,*,atol=0.0,rtol=0.0):
+        from .evidence import compare_runs
+        return compare_runs(self.store,self.status(actual),self.status(reference),pairs,atol=atol,rtol=rtol)
+    def lineage(self,run,node,port):
+        from .evidence import lineage
+        return lineage(self.store,self.status(run),node,port)
+    def report(self,run):
+        from .evidence import report
+        return report(self.store,self.status(run))
     def operations(self):
         return operation_inventory()
     def read(self,ref):
