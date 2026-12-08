@@ -2,8 +2,7 @@
 import math
 from .contracts import Workflow,Node,Edge,OutputRef,Schema,Axis,Layout
 
-TITLES={
-"EX01":"Scalar diamond","EX02":"Linspace and scaling","EX03":"Explicit unit conversion","EX04":"Labeled axis alignment","EX05":"Typed CSV and missingness","EX06":"Linear system","EX07":"Trapezoid integral","EX08":"Linear decay ODE","EX09":"Seeded descriptive statistics","EX10":"OLS line","EX11":"One-sided FFT","EX12":"Scientific chart","EX13":"Failure and independent branch","EX14":"Invalid cyclic draft","EX15":"Incremental recomputation","EX16":"Cancellation and recovery","EX17":"Portable bundle replay","EX18":"Exact integer and null data"}
+TITLES=dict(zip([f"EX{i:02}" for i in range(1,19)],["Scalar arithmetic","Array creation and scale","Diamond fan-out/fan-in","Selected-output closure","Typed CSV pipeline","Physical unit pipeline","Temperature conversion","Matrix-vector pipeline","Linear system and residual","Numerical integration","ODE trajectory","Descriptive statistics","Seeded sample pipeline","Regression calibration","Signal analysis","Branch failure","Revision and incremental cache","Persistent resume and evidence"]))
 def listing():
     return [{"id":k,"title":v} for k,v in TITLES.items()]
 def build(id,store=None):
@@ -25,44 +24,58 @@ def build(id,store=None):
         n(i,"scalar.multiply");e(a,i,"left","value");e(b,i,"right","value")
     def add(i,a,b):
         n(i,"scalar.add");e(a,i,"left","value");e(b,i,"right","value")
-    if id in ("EX01","EX15","EX17"):
-        scalar("A",2);scalar("one",1);scalar("three",3);add("B","A","one");mul("C","A","three");add("D","B","C");t("D","value")
+    def diamond():
+        scalar("A",2);scalar("three",3);scalar("four",4);add("B","A","three");mul("C","A","four");add("D","B","C");t("D","value")
+    def matrix(singular=False):
+        row=Axis(name="row",labels=["r1","r2"]);col=Axis(name="column",labels=["x1","x2"])
+        array("matrix",[[1.,2.],[2.,4.]] if singular else [[4.,1.],[2.,3.]],axes=[row,col])
+        return row,col
+    def singular_branch():
+        row=Axis(name="row",labels=["r1","r2"]);col=Axis(name="column",labels=["x1","x2"])
+        array("bad_matrix",[[1.,2.],[2.,4.]],axes=[row,col]);array("bad_rhs",[1.,2.],axes=[row])
+        n("bad","matrix.solve");e("bad_matrix","bad","matrix");e("bad_rhs","bad","rhs")
+        n("blocked","array.scale",{"factor":2});e("bad","blocked","values")
+    if id=="EX01":
+        scalar("A",2);scalar("B",3);scalar("four",4);add("sum","A","B");mul("D","sum","four");t("D","value")
     elif id=="EX02":
         lin("source",0.,2.,3);n("scale","array.scale",{"factor":2});e("source","scale","values");t("scale")
-    elif id=="EX03":
-        scalar("centimeters",100.,"cm","length","float64");n("meters","scalar.convert",{"target_unit":"m"});e("centimeters","meters","value","value");t("meters","value")
-        scalar("temperature",0.,"degC","absolute_temperature","float64");n("kelvin","scalar.convert",{"target_unit":"K"});e("temperature","kelvin","value","value");t("kelvin","value")
-        scalar("delta",10.,"delta_degC","delta_temperature","float64");n("delta_kelvin","scalar.convert",{"target_unit":"delta_K"});e("delta","delta_kelvin","value","value");t("delta_kelvin","value")
-    elif id=="EX04":
-        array("source",[10.,20.,30.],axes=[Axis(name="x",labels=["a","b","c"])]);n("aligned","array.align",{"labels":["c","a","b"]});e("source","aligned","values");t("aligned")
-    elif id in ("EX05","EX18"):
-        columns=[{"name":"row_id","dtype":"int64"},{"name":"v","dtype":"int64","nullable":True},{"name":"text","dtype":"utf8"}]
-        if id=="EX05":
-            if store is None:raise ValueError("CSV gallery needs a local artifact store")
-            ref=store.put(b"row_id,v,text\n1,10,=1+1\n2,,literal\n3,30,test\n9007199254740993,40,end\n",Schema(kind="raw",dtype="bytes"),origin="gallery:EX05")
-            n("source","artifact.source",{"ref":ref.document()});n("table","table.csv",{"columns":columns});e("source","table","raw","artifact")
-        else:
-            n("table","table.literal",{"columns":columns,"rows":[[1,10,"=1+1"],[2,None,"literal"],[3,30,"test"],[9007199254740993,40,"end"]]})
-        n("filter","table.filter",{"column":"row_id","predicate":"ge","value":3});e("table","filter","table","table");n("extract","table.extract",{"column":"v"});e("filter","extract","table","table");t("table","table");t("extract")
+    elif id in ("EX03","EX04","EX16","EX17"):
+        diamond()
+        if id in ("EX04","EX16"):singular_branch()
+        if id=="EX16":t("blocked")
+    elif id=="EX05":
+        if store is None:raise ValueError("CSV gallery needs a local artifact store")
+        columns=[{"name":"row_id","dtype":"int64"},{"name":"v","dtype":"int64","nullable":True}]
+        ref=store.put(b"row_id,v\n1,10\n2,\n3,30\n9007199254740993,40\n",Schema(kind="raw",dtype="bytes"),origin="gallery:EX05")
+        n("source","artifact.source",{"ref":ref.document()});n("table","table.csv",{"columns":columns});e("source","table","raw","artifact")
+        n("filter","table.filter",{"column":"row_id","predicate":"ge","value":3});e("table","filter","table","table")
+        n("extract","table.extract",{"column":"v"});e("filter","extract","table","table");t("table","table");t("extract")
     elif id=="EX06":
-        array("matrix",[[4.,1.],[2.,3.]]);array("rhs",[6.,8.]);n("solve","matrix.solve");e("matrix","solve","matrix");e("rhs","solve","rhs");t("solve");t("solve","residual")
+        scalar("centimeters",250.,"cm","length","float64");n("meters","scalar.convert",{"target_unit":"m"});e("centimeters","meters","value","value")
+        scalar("extra",1.5,"m","length","float64");add("total","meters","extra");t("total","value")
     elif id=="EX07":
-        array("time",[0.,1.,2.,3.],"s","time");array("samples",[1.,3.,5.,7.]);n("integral","numeric.trapezoid");e("time","integral","time");e("samples","integral","values");t("integral","value")
+        for name,value,unit,kind,target in [("zero",0.,"degC","absolute_temperature","K"),("boiling",100.,"degC","absolute_temperature","K"),("delta",10.,"delta_degC","delta_temperature","delta_K")]:
+            scalar(name,value,unit,kind,"float64");n(name+"_kelvin","scalar.convert",{"target_unit":target});e(name,name+"_kelvin","value","value");t(name+"_kelvin","value")
     elif id=="EX08":
-        array("time",[0.,1.,2.,3.,4.],"s","time");n("decay","ode.decay",{"rate_per_s":0.5,"initial":2.});e("time","decay","time");t("decay")
+        row,col=matrix();array("x",[1.,2.],axes=[col]);n("b","matrix.matvec");e("matrix","b","matrix");e("x","b","vector");t("b")
     elif id=="EX09":
-        n("sample","random.normal",{"count":1024});n("stats","stats.describe",{"ddof":1});e("sample","stats","values");t("sample");t("stats","mean");t("stats","variance")
+        row,col=matrix();array("rhs",[6.,8.],axes=[row]);n("solve","matrix.solve");e("matrix","solve","matrix");e("rhs","solve","rhs");t("solve");t("solve","residual")
     elif id=="EX10":
-        array("x",[0.,1.,2.,3.]);array("y",[1.,3.,5.,7.]);n("fit","stats.ols");e("x","fit","x");e("y","fit","y");t("fit","slope");t("fit","intercept")
+        array("time",[0.,1.,2.,3.],"s","time");array("samples",[1.,3.,5.,7.]);n("integral","numeric.trapezoid");e("time","integral","time");e("samples","integral","values");t("integral","value")
     elif id=="EX11":
-        axis=Axis(name="time",unit="s",labels=[i/64 for i in range(64)]);array("signal",[3*math.sin(2*math.pi*5*i/64) for i in range(64)],axes=[axis]);n("fft","signal.fft");e("signal","fft","values");t("fft","frequency");t("fft","amplitude")
+        array("time",[0.,1.,2.,3.,4.],"s","time");n("decay","ode.decay",{"rate_per_s":0.5,"initial":2.});e("time","decay","time");t("decay")
+        n("chart","chart.numeric",{"title":"Linear decay trajectory"});e("decay","chart","values");t("chart","image")
     elif id=="EX12":
-        lin("grid",0.,10.,101);n("scale","array.scale",{"factor":2});e("grid","scale","values");n("chart","chart.numeric",{"title":"Scaled linear series"});e("scale","chart","values");t("chart","image");t("chart","table")
+        array("sample",[1.,2.,3.,4.])
+        for name,ddof in [("sample_stats",1),("population_stats",0)]:
+            n(name,"stats.describe",{"ddof":ddof});e("sample",name,"values");t(name,"mean");t(name,"variance")
     elif id=="EX13":
-        scalar("max",2**63-1);scalar("one",1);add("overflow","max","one");add("blocked","overflow","one");scalar("independent",42);t("blocked","value");t("independent","value")
+        n("sample","random.normal",{"count":32});n("other","random.normal",{"count":32});t("sample");t("other")
     elif id=="EX14":
-        n("a","array.scale",{"factor":2});n("b","array.scale",{"factor":3});e("a","b","values");e("b","a","values");t("a")
-    elif id=="EX16":
+        array("x",[0.,1.,2.,3.]);array("y",[1.,3.,5.,7.]);n("fit","stats.ols");e("x","fit","x");e("y","fit","y");t("fit","slope");t("fit","intercept");t("fit","residual")
+    elif id=="EX15":
+        axis=Axis(name="time",unit="s",labels=[i/64 for i in range(64)]);array("signal",[3*math.cos(2*math.pi*5*i/64) for i in range(64)],axes=[axis]);n("fft","signal.fft");e("signal","fft","values");t("fft","frequency");t("fft","amplitude");t("fft","diagnostic")
+    elif id=="EX18":
         scalar("n0",1)
         for i in range(1,21):add("n"+str(i),"n"+str(i-1),"n0")
         t("n20","value")
