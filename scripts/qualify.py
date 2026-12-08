@@ -19,6 +19,10 @@ def main():
     parser.add_argument("--sha",required=True)
     parser.add_argument("--benchmark",action="store_true")
     args=parser.parse_args()
+    actual=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
+    if actual!=args.sha:raise RuntimeError("qualification source SHA differs from checkout")
+    subprocess.run(["git","diff","--quiet"],cwd=ROOT,check=True)
+    subprocess.run(["git","diff","--cached","--quiet"],cwd=ROOT,check=True)
     out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     manifest={"source_sha":args.sha,"platform":platform.platform(),"machine":platform.machine(),
               "processor":platform.processor(),"logical_cpus":os.cpu_count(),"python":sys.version,
@@ -68,6 +72,8 @@ def main():
         run([py,"-c","import aetherworkflow,sys,pathlib; p=pathlib.Path(aetherworkflow.__file__).resolve(); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()); print(p)"],"guarded_runtime",suite,offline)
         doctor=run([py,"-m","aetherworkflow.cli","doctor"],"guarded_runtime",suite,offline,capture=True)
         (out/"doctor.json").write_text(doctor,encoding="utf-8")
+        schemas=run([py,"-m","aetherworkflow.cli","schemas"],"guarded_runtime",suite,offline,capture=True)
+        (out/"schemas.json").write_text(schemas,encoding="utf-8")
         junit=out/"tests.xml";temp=work/"test-temp"
         try:
             run([py,"-m","pytest","-q","--durations=12","--junitxml",junit,"--basetemp",temp,"tests"],"guarded_runtime",suite,offline)
@@ -79,7 +85,7 @@ def main():
             screenshots=out/"screenshots";screenshots.mkdir(exist_ok=True)
             if temp.exists():
                 for p in sorted(temp.rglob("*.png")):
-                    if p.name not in {"editor.png","success.png","timeout.png","scientific.png","lineage.png","comparison.png","mobile.png"}:continue
+                    if p.name not in {"editor.png","success.png","timeout.png","scientific.png","lineage.png","comparison.png","mobile.png","failure.png"}:continue
                     dest=screenshots/(p.parent.name+"-"+p.name);shutil.copy2(p,dest)
                     manifest["screenshots"][dest.name]=sha(dest)
         if manifest["tests"]["skipped"]:raise RuntimeError("mandatory qualification tests skipped")

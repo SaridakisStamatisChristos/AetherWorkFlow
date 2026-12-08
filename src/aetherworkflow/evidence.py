@@ -1,6 +1,6 @@
 """Read-only comparison, verified lineage and escaped standalone reports."""
 import base64,html,math
-from decimal import Decimal
+from fractions import Fraction
 import numpy as np
 import pyarrow as pa
 from .canonical import canonical
@@ -14,9 +14,9 @@ def _tolerances(atol,rtol):
 def _numeric_match(a,b,atol,rtol):
     error=abs(a-b);limit=atol+rtol*abs(b)
     if math.isfinite(error) and math.isfinite(limit):return error<=limit,error
-    aa,bb=Decimal.from_float(a),Decimal.from_float(b)
+    aa,bb=Fraction.from_float(a),Fraction.from_float(b)
     err=abs(aa-bb)
-    return err<=Decimal.from_float(float(atol))+Decimal.from_float(float(rtol))*abs(bb),error
+    return err<=Fraction.from_float(float(atol))+Fraction.from_float(float(rtol))*abs(bb),error
 
 def compare_refs(store,left,right,*,atol=0.0,rtol=0.0):
     _tolerances(atol,rtol)
@@ -26,6 +26,17 @@ def compare_refs(store,left,right,*,atol=0.0,rtol=0.0):
     result={"actual":a.document(),"reference":b.document(),"raw_digest_equal":a.digest==b.digest,
             "semantic_digest_equal":a.semantic_digest==b.semantic_digest,"atol":atol,"rtol":rtol,
             "reference_side":"right","status":"equal","mismatch_count":0,"examples":[],"max_abs_error":None}
+    # A scientific chart compares its underlying typed data, not pixel resemblance.
+    if a.schema_.kind==b.schema_.kind=="image":
+        ac,bc=a.schema_.conventions,b.schema_.conventions
+        if "source_semantic_digest" in ac or "source_semantic_digest" in bc:
+            if "source_semantic_digest" not in ac or "source_semantic_digest" not in bc or canonical({k:v for k,v in ac.items() if k!="source_semantic_digest"})!=canonical({k:v for k,v in bc.items() if k!="source_semantic_digest"}):
+                result.update(status="incomparable",reason="chart specification or source convention differs");return result
+            ar=store.ref(ac["source_semantic_digest"]);br=store.ref(bc["source_semantic_digest"])
+            if ar.schema_.kind!="array" or br.schema_.kind!="array":raise IntegrityError("chart source must be a numeric array")
+            nested=compare_refs(store,ar,br,atol=atol,rtol=rtol)
+            result.update(status=nested["status"],mismatch_count=nested["mismatch_count"],max_abs_error=nested["max_abs_error"],chart_source_comparison=nested,comparison_basis="underlying typed numeric artifacts; image byte identity reported separately")
+            return result
     if not schema_equal(a.schema_,b.schema_):
         result.update(status="incomparable",reason="scientific schema differs",schema_fields=[k for k in a.schema_.document() if canonical(a.schema_.document()[k])!=canonical(b.schema_.document()[k])])
         return result

@@ -35,7 +35,7 @@ def main(argv=None):
     code=0
     try:
         if args.command=="doctor":
-            result=doctor()
+            result=doctor(args.root)
         elif args.command=="serve":
             from .webapp import serve
             serve(args.serve_root or args.root,args.port)
@@ -62,7 +62,7 @@ def main(argv=None):
                 elif args.command=="cancel":
                     result=ws.cancel(args.run)
                 elif args.command=="resume":
-                    result=ws.resume(args.run).document();code=0 if result["status"]=="succeeded" else 3
+                    result=ws.resume(args.run).document();code=0 if result["status"]=="succeeded" else (4 if result["status"] in ("interrupted","cancelled") else 3)
                 elif args.command=="compare":
                     result=ws.compare(args.actual,args.reference,atol=args.atol,rtol=args.rtol)
                 elif args.command=="lineage":
@@ -78,7 +78,7 @@ def main(argv=None):
                 elif args.command=="import":result=ws.import_bundle(args.bundle)
                 elif args.command=="replay":
                     result=ws.replay(args.bundle,atol=args.atol,rtol=args.rtol)
-                    code=0 if result["run"]["status"]=="succeeded" else 3
+                    code=0 if result["run"]["status"]=="succeeded" else (4 if result["run"]["status"] in ("interrupted","cancelled") else 3)
                 elif args.command=="report":
                     from pathlib import Path
                     from .exports import write_export

@@ -91,7 +91,7 @@ class ChartParams(Params):
 def chart_schema(p,i):
     s=i.get("values");_rank1(s)
     if s is not None and s.shape[0]>100000:raise ValueError("chart point limit")
-    return {"image":Schema(kind="image",dtype="png"),"table":None,"diagnostic":DIAG}
+    return {"image":None,"table":None,"diagnostic":DIAG}
 def chart(p,i,seed):
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -112,7 +112,8 @@ def chart(p,i,seed):
     table=pa.table({"row_id":pa.array(list(range(len(labels))),type=pa.int64()),"coordinate":pa.array(labels,type=dtype),"value":pa.array(x.data,type=pa.float64())})
     source=x.reference.semantic_digest
     schema=Schema(kind="table",dtype="arrow",null_policy="forbid",conventions={**table_contract(table),"source_semantic_digest":source,"coordinate_unit":axis.unit if axis else "1","value_unit":x.schema.unit})
-    return {"image":Value(Schema(kind="image",dtype="png"),buf.getvalue()),"table":Value(schema,table),"diagnostic":Value(DIAG,{"source_semantic_digest":source,"count":len(labels),"style":p.style,"units":{"x":axis.unit if axis else "1","y":x.schema.unit}})}
+    image_schema=Schema(kind="image",dtype="png",conventions={"source_semantic_digest":source,"style":p.style,"title":p.title,"renderer":"matplotlib-agg","source_unit":x.schema.unit})
+    return {"image":Value(image_schema,buf.getvalue()),"table":Value(schema,table),"diagnostic":Value(DIAG,{"source_semantic_digest":source,"count":len(labels),"style":p.style,"units":{"x":axis.unit if axis else "1","y":x.schema.unit}})}
 
 ANALYSIS_OPS=(
     OperationSpec("stats.describe","1",StatsParams,(ARRAY,),(PortRule("mean",("scalar",),("float64",)),PortRule("variance",("scalar",),("float64",)),DPORT),stats_schema,stats),
