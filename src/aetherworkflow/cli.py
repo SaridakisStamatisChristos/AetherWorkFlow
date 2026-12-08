@@ -16,6 +16,7 @@ def main(argv=None):
     a=sub.add_parser("artifact");asub=a.add_subparsers(dest="artifact_command",required=True)
     i=asub.add_parser("inspect");i.add_argument("digest")
     ingest=asub.add_parser("ingest");ingest.add_argument("path")
+    ax=asub.add_parser("export");ax.add_argument("digest");ax.add_argument("--output",required=True);ax.add_argument("--format",choices=["native","csv"],default="native");ax.add_argument("--null-token");ax.add_argument("--allow-formula-text",action="store_true")
     sub.add_parser("schemas")
     p=sub.add_parser("plan");p.add_argument("workflow");p.add_argument("--target",action="append");p.add_argument("--seed",type=int);p.add_argument("--workers",type=int,default=2)
     st=sub.add_parser("status");st.add_argument("run")
@@ -72,15 +73,16 @@ def main(argv=None):
                     if args.format=="zip":result=ws.export_bundle(args.run,args.output)
                     else:
                         value=ws.report(args.run) if args.format=="html" else graph_svg(ws.status(args.run)) if args.format=="svg" else json.dumps(ws.status(args.run).document(),ensure_ascii=False,allow_nan=False)
-                        Path(args.output).write_text(value,encoding="utf-8");result={"path":args.output}
+                        from .exports import write_export
+                        result=write_export(args.output,value.encode("utf-8"))
                 elif args.command=="import":result=ws.import_bundle(args.bundle)
                 elif args.command=="replay":
                     result=ws.replay(args.bundle,atol=args.atol,rtol=args.rtol)
                     code=0 if result["run"]["status"]=="succeeded" else 3
                 elif args.command=="report":
                     from pathlib import Path
-                    path=Path(args.path);path.write_text(ws.report(args.run),encoding="utf-8")
-                    result={"path":str(path)}
+                    from .exports import write_export
+                    result=write_export(args.path,ws.report(args.run).encode("utf-8"))
                 elif args.command=="status":
                     result=ws.status(args.run).document()
                 elif args.command=="run":
@@ -108,6 +110,9 @@ def main(argv=None):
                 elif args.command=="revision":
                     rev=ws.revision(args.id)
                     result={"id":rev.id,"parent":rev.parent,"workflow":rev.workflow.document(),"layout":rev.layout.document(),"semantic_digest":rev.semantic_digest}
+                elif args.artifact_command=="export":
+                    from .exports import artifact_export
+                    result=artifact_export(ws.store,args.digest,args.output,format=args.format,null_token=args.null_token,allow_formula_text=args.allow_formula_text)
                 elif args.artifact_command=="inspect":
                     result=ws.inspect(args.digest)
                 else:

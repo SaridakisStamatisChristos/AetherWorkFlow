@@ -117,6 +117,7 @@ def export_bundle(store,record,path,comparison=None):
               "cache_origins.json":_json(origins),"report.html":report(store,record).encode(),"graph.svg":graph_svg(record).encode()}
     if comparison is not None:metadata["comparison.json"]=_json(comparison)
     path=_safe(Path(os.path.abspath(os.fspath(path))))
+    if path.exists():raise FileExistsError("export destination exists; choose a new path")
     path.parent.mkdir(parents=True,exist_ok=True)
     fd,tmp=tempfile.mkstemp(prefix=".bundle-",dir=path.parent);os.close(fd)
     try:
@@ -135,7 +136,7 @@ def export_bundle(store,record,path,comparison=None):
             manifest=_json({"format":"aetherworkflow-evidence","version":1,"entries":entries})
             z.writestr("manifest.json",manifest)
         with open(tmp,"rb") as f:os.fsync(f.fileno())
-        verify_bundle(tmp);os.replace(tmp,path);_syncdir(path.parent)
+        verify_bundle(tmp);os.link(tmp,path);_syncdir(path.parent)
         return {"path":str(path),"id":sha(manifest),"size":path.stat().st_size,"entries":len(entries)}
     finally:
         if os.path.exists(tmp):os.unlink(tmp)

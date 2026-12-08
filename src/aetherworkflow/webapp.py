@@ -47,7 +47,7 @@ class Workstation(ThreadingHTTPServer):
             return {"nodes":[{"id":n["id"],"state":n["state"],"operation":n["operation"],"cache_origin":n["cache_origin"]} for n in v["nodes"]],"edges":v["edges"],"exact_json":_json(v).decode()}
         if path=="/api/compare":
             v=ws.compare(q["actual"][0],q["reference"][0],atol=float(q.get("atol",["0"])[0]),rtol=float(q.get("rtol",["0"])[0]))
-            return {"status":v["status"],"environment_equal":v["environment_equal"],"exact_json":_json(v).decode()}
+            return {"status":v["status"],"environment_equal":v["environment_equal"],"exact_json":_json(v).decode(),"rows":[{"port":o["actual_port"]["node"]+":"+o["actual_port"]["port"],"status":o["status"],"mismatches":str(o.get("mismatch_count","—")),"max_error":str(o.get("max_abs_error","—"))} for o in v["outputs"]]}
         if path=="/api/gallery":
             from .gallery import listing
             return listing()

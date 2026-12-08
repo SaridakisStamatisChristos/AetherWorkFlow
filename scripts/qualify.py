@@ -56,6 +56,7 @@ def main():
         resolved=run([py,"-m","pip","freeze","--all"],"offline_install",work,clean,capture=True)
         (out/"resolved.txt").write_text(resolved,encoding="utf-8")
         manifest["resolved"]=resolved.splitlines()
+        run([py,ROOT/"scripts"/"license_inventory.py",out/"license-inventory.json"],"offline_install",work,clean)
         # Browser is acquired before the test network guard is installed.
         env["PLAYWRIGHT_BROWSERS_PATH"]=str(work/"browser")
         browser_cmd=[py,"-m","playwright","install","chromium","--only-shell"]
@@ -84,6 +85,13 @@ def main():
         if manifest["tests"]["skipped"]:raise RuntimeError("mandatory qualification tests skipped")
         if args.benchmark:
             run([py,ROOT/"scripts"/"benchmark.py","--out",out/"benchmarks","--sha",args.sha,"--profile","scoped"],"guarded_benchmarks",suite,offline)
+        if args.benchmark:
+            import base64
+            assets=list((out/"screenshots").glob("*.png"))+[out/"benchmarks"/n for n in ("scientific-chart.png","scientific-graph.svg","benchmarks.json")]+[out/"license-inventory.json"]
+            for asset in assets:
+                if asset.stat().st_size>2*1024*1024:continue
+                payload=base64.b64encode(asset.read_bytes()).decode("ascii")
+                for i in range(0,len(payload),8000):print("EVIDENCE64",asset.name,i//8000,payload[i:i+8000],flush=True)
         manifest["status"]="passed"
     except BaseException as exc:
         manifest["status"]="failed";manifest["error"]=str(exc);raise

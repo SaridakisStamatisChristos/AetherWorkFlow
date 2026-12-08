@@ -152,12 +152,12 @@ async function showArtifact(id,offset=0,target=null){
 }
 $("artifact-prev").onclick=()=>task(()=>showArtifact(inspected.semantic_digest,Math.max(0,inspected.offset-inspected.limit)));
 $("artifact-next").onclick=()=>task(()=>showArtifact(inspected.semantic_digest,inspected.offset+inspected.limit));
-$("trace").onclick=()=>task(async()=>{if(!traceTarget)return;const q=new URLSearchParams(traceTarget);const v=await request("/api/lineage?"+q);$("lineage").textContent=v.exact_json});
+$("trace").onclick=()=>task(async()=>{if(!traceTarget)return;const q=new URLSearchParams(traceTarget);const v=await request("/api/lineage?"+q);$("lineage").textContent=v.exact_json;drawLineage(v)});
 function renderEvidence(){
   fill($("reference-run"),availableRuns.map(r=>({value:r.id,label:r.status+" · "+r.id.slice(0,12)})));
   $("downloads").replaceChildren(...["zip","html","json"].map(fmt=>{const a=text("a","Download "+fmt.toUpperCase());a.href="/api/download?"+new URLSearchParams({run:activeRun,format:fmt});a.download="aether-evidence."+fmt;return a}));
 }
-$("compare").onclick=()=>task(async()=>{if(!activeRun||!$("reference-run").value)throw Error("Select both runs");const q=new URLSearchParams({actual:activeRun,reference:$("reference-run").value,atol:$("atol").value,rtol:$("rtol").value});const v=await request("/api/compare?"+q);$("comparison").textContent=v.status+"\n"+v.exact_json});
+$("compare").onclick=()=>task(async()=>{if(!activeRun||!$("reference-run").value)throw Error("Select both runs");const q=new URLSearchParams({actual:activeRun,reference:$("reference-run").value,atol:$("atol").value,rtol:$("rtol").value});const v=await request("/api/compare?"+q);$("comparison").textContent=v.status+"\n"+v.exact_json;$("comparison-rows").replaceChildren(...v.rows.map(o=>{const tr=document.createElement("tr");tr.append(text("td",o.port),text("td",o.status),text("td",o.mismatches),text("td",o.max_error));return tr}))});
 
 let draftId=crypto.randomUUID().replaceAll("-",""),draftTimers=new Map(),reviewId=null;
 function resetDraftSession(){draftId=crypto.randomUUID().replaceAll("-","")}
@@ -175,3 +175,15 @@ $("source-ingest").onclick=()=>task(async()=>{const v=await upload("/api/source/
 
 task(async()=>{const v=await request("/api/gallery");fill($("gallery"),v.map(x=>({value:x.id,label:x.id+" · "+x.title})))});
 $("gallery-open").onclick=()=>task(async()=>{if(dirty&&!confirm("Open another inert draft?"))return;setState(await request("/api/gallery/open",{id:$("gallery").value}));dirty=true;render();scheduleDraft();message("Gallery opened; not executed")});
+
+function drawLineage(v){
+  const c=$("lineage-svg");c.replaceChildren();
+  const levels=new Map(v.nodes.map(n=>[n.id,0]));
+  for(let i=0;i<v.nodes.length;i++){let changed=false;for(const e of v.edges){const level=levels.get(e.from_node)+1;if(levels.get(e.to_node)<level){levels.set(e.to_node,level);changed=true}}if(!changed)break}
+  const slots=new Map(),positions=new Map();
+  for(const n of v.nodes){const l=levels.get(n.id),row=slots.get(l)||0;slots.set(l,row+1);positions.set(n.id,[20+l*200,20+row*80])}
+  const width=Math.max(360,...[...positions.values()].map(p=>p[0]+185)),height=Math.max(120,...[...positions.values()].map(p=>p[1]+70));
+  c.setAttribute("viewBox","0 0 "+width+" "+height);
+  for(const e of v.edges){const [x,y]=positions.get(e.from_node),[u,w]=positions.get(e.to_node);const path=svg("path",{d:"M "+(x+165)+" "+(y+28)+" L "+u+" "+(w+28),class:"edge-line"});path.append(svg("title",{},e.from_node+":"+e.from_port+" → "+e.to_node+":"+e.to_port));c.append(path)}
+  for(const n of v.nodes){const [x,y]=positions.get(n.id);const g=svg("g",{transform:"translate("+x+" "+y+")","data-lineage-node":n.id});g.append(svg("rect",{width:165,height:58,rx:5,class:"node-rect"}),svg("text",{x:8,y:17,class:"node-label"},n.id.slice(0,20)),svg("text",{x:8,y:33,class:"node-op"},n.operation.slice(0,24)),svg("text",{x:8,y:48,class:"port-label"},n.state+(n.cache_origin?" · reused":"")));g.append(svg("title",{},n.id+" — "+n.operation+" — "+n.state));c.append(g)}
+}
