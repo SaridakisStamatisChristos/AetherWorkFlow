@@ -52,6 +52,9 @@ class Workspace:
     def run_sequential(self,plan):
         from .execution import run_sequential
         return run_sequential(self.store,plan)
+    def cancel(self,run):
+        from .requests import request_cancel
+        return request_cancel(self.store,run)
     def status(self,run):
         from .ledger import RunLedger
         return RunLedger(self.store).record(run)

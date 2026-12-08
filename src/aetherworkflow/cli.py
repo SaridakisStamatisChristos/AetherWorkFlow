@@ -19,6 +19,7 @@ def main(argv=None):
     sub.add_parser("schemas")
     p=sub.add_parser("plan");p.add_argument("workflow");p.add_argument("--target",action="append");p.add_argument("--seed",type=int);p.add_argument("--workers",type=int,default=2)
     st=sub.add_parser("status");st.add_argument("run")
+    ca=sub.add_parser("cancel");ca.add_argument("run")
     run=sub.add_parser("run");run.add_argument("workflow");run.add_argument("--target",action="append");run.add_argument("--seed",type=int);run.add_argument("--workers",type=int,default=2);run.add_argument("--no-cache",action="store_true")
     args=parser.parse_args(argv)
     code=0
@@ -38,9 +39,11 @@ def main(argv=None):
             elif args.command=="schemas":
                 result=schemas()
             else:
-                ws=Workspace(args.root,initialize=False) if args.command=="status" else Workspace.open(args.root)
+                ws=Workspace(args.root,initialize=False) if args.command in ("status","cancel") else Workspace.open(args.root)
                 if args.command=="diagnostic":
                     result=ws.diagnostic_graph(args.value)
+                elif args.command=="cancel":
+                    result=ws.cancel(args.run)
                 elif args.command=="status":
                     result=ws.status(args.run).document()
                 elif args.command=="run":
@@ -54,7 +57,7 @@ def main(argv=None):
                     rev=ws.save(wf,expected_revision=row[0] if row else None)
                     plan=ws.compile(rev.id,targets,settings=Settings(workers=args.workers,cache="off"),root_seed=args.seed)
                     result=ws.run(plan).document()
-                    code=0 if result["status"]=="succeeded" else 3
+                    code=0 if result["status"]=="succeeded" else (4 if result["status"] in ("cancelled","interrupted") else 3)
                 elif args.command=="plan":
                     from .planner import compile_workflow,Settings
                     from .contracts import OutputRef

@@ -15,6 +15,8 @@ from .ledger import RunLedger,SUCCESS,TERMINAL,bounded_error
 from .planner import verify_plan
 from .store import _safe,IntegrityError
 from .worker import worker_entry,THREAD_VARIABLES
+from .requests import marker
+from .errors import ResourceRefused
 
 _ENV_LOCK=threading.Lock()
 
@@ -91,13 +93,14 @@ def _stage_outputs(active,message):
         out[port]=(ref,raw)
     return out
 
-def run_parallel(store,plan,*,_worker_target=worker_entry):
+def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
     with store.owner():
         plan=verify_plan(store,plan)
         ctx=Context(plan);ledger=RunLedger(store)
         if ctx.settings.cache!="off":
             raise ValueError("cache scheduler not yet implemented; use cache=off")
         run=ledger.create(plan,"spawn")
+        if _on_run is not None:_on_run(run)
         states={n:"pending" for n in plan.order}
         successors={n:set() for n in plan.order}
         remaining={n:len(ctx.predecessors[n]) for n in plan.order}
@@ -122,9 +125,33 @@ def run_parallel(store,plan,*,_worker_target=worker_entry):
                             ledger.terminal_without_attempt(run,s,"blocked","required predecessor failed: "+",".join(bad))
                             states[s]="blocked";queue.append(s)
                         else:heapq.heappush(ready,s)
+        def retry_or_fail(n,a,diagnostic,elapsed,meta,eligible):
+            if eligible and ledger.can_retry(run,n,ctx.settings.retries,ctx.settings.attempt_cap):
+                ledger.retry(a,diagnostic,elapsed,meta)
+                states[n]="pending";heapq.heappush(ready,n)
+                return True
+            ledger.fail(a,"failed",diagnostic,elapsed,meta)
+            return False
+
+        def check_cancel():
+            request=marker(store,run)
+            if not request.exists():return False
+            if not ledger.cancel(run,{a.attempt.id:time.perf_counter()-a.start for a in active.values()}):
+                return False
+            request.unlink(missing_ok=True)
+            deadline=time.perf_counter()+ctx.settings.cancellation_grace
+            while active and any(a.process.is_alive() for a in active.values()) and time.perf_counter()<deadline:
+                for a in active.values():_message(a)
+                time.sleep(0.01)
+            for a in active.values():_dispose(a)
+            active.clear()
+            return True
+
         try:
             while ready or active:
+                if check_cancel():return ledger.finish(run,plan.targets)
                 while ready and len(active)<ctx.settings.workers and not fail_fast:
+                    if check_cancel():return ledger.finish(run,plan.targets)
                     n=heapq.heappop(ready)
                     if states[n]!="pending":continue
                     ledger.ready(run,n,ctx.predecessors[n]);states[n]="ready"
@@ -133,23 +160,25 @@ def run_parallel(store,plan,*,_worker_target=worker_entry):
                         seed=ctx.seed(n)
                         a=ledger.begin_attempt(run,n,refs,seed,ctx.settings.attempt_cap)
                     except Exception as exc:
-                        ledger.terminal_without_attempt(run,n,"failed",bounded_error(exc));terminal(n,"failed");continue
+                        state="resource_refused" if isinstance(exc,ResourceRefused) else "failed"
+                        ledger.terminal_without_attempt(run,n,state,bounded_error(exc));terminal(n,state);continue
                     states[n]="running"
                     try:active[n]=_launch(store,ctx,n,refs,seed,a,_worker_target)
                     except Exception as exc:
-                        ledger.fail(a,"failed",bounded_error(exc),0.0);terminal(n,"failed")
+                        if not retry_or_fail(n,a,bounded_error(exc),0.0,{},isinstance(exc,OSError)):terminal(n,"failed")
                 if not active:break
                 pipes=[a.recv for a in active.values() if not a.pipe_done]
                 if pipes:wait(pipes,timeout=0.02)
                 else:time.sleep(0.01)
                 for n,a in list(active.items()):
+                    if check_cancel():return ledger.finish(run,plan.targets)
                     _message(a)
                     elapsed=time.perf_counter()-a.start
                     if a.process.is_alive() and elapsed<ctx.settings.timeout:continue
                     state="failed"
                     try:
-                        if a.process.is_alive():
-                            ledger.fail(a.attempt,"timed_out","node wall-time exceeded",elapsed)
+                        if elapsed>=ctx.settings.timeout:
+                            ledger.fail(a.attempt,"timed_out","node wall-time exceeded",elapsed,{"pid":a.process.pid,"exit_code":a.process.exitcode})
                             state="timed_out"
                         else:
                             a.process.join()
@@ -157,7 +186,7 @@ def run_parallel(store,plan,*,_worker_target=worker_entry):
                             msg=a.message
                             meta={"pid":a.process.pid,"exit_code":a.process.exitcode}
                             if a.process.exitcode!=0 or not isinstance(msg,dict):
-                                ledger.fail(a.attempt,"failed","worker exited without valid result",elapsed,meta)
+                                if retry_or_fail(n,a.attempt,"transient worker exit without valid result",elapsed,meta,True):state=None
                             else:
                                 meta.update(msg.get("meta",{}))
                                 if msg.get("lease")!=a.attempt.lease or msg.get("attempt_id")!=a.attempt.id:
@@ -170,11 +199,12 @@ def run_parallel(store,plan,*,_worker_target=worker_entry):
                                     state="resource_refused" if msg.get("category")=="resource" else "failed"
                                     ledger.fail(a.attempt,state,msg.get("diagnostic","worker failed"),elapsed,meta)
                     except Exception as exc:
-                        ledger.fail(a.attempt,"failed",bounded_error(exc),elapsed)
-                        state="failed"
+                        state="resource_refused" if isinstance(exc,ResourceRefused) else "failed"
+                        ledger.fail(a.attempt,state,bounded_error(exc),elapsed)
                     finally:
                         _dispose(a);del active[n]
-                    terminal(n,state)
+                    if state is not None:terminal(n,state)
+            if check_cancel():return ledger.finish(run,plan.targets)
             if fail_fast:
                 for n in plan.order:
                     if states[n] in ("pending","ready"):

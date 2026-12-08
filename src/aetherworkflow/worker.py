@@ -12,6 +12,7 @@ def worker_entry(root,stage,node_doc,refs_doc,seed,lease,attempt_id,threads,send
     from .contracts import Node,ArtifactRef
     from .store import Store,_safe,IntegrityError
     from .execution import execute_node
+    from .errors import ResourceRefused
     start=time.perf_counter();cpu=time.process_time()
     captured=[]
     try:
@@ -28,7 +29,7 @@ def worker_entry(root,stage,node_doc,refs_doc,seed,lease,attempt_id,threads,send
                 docs[port]=ref.document()
         message={"ok":True,"outputs":docs}
     except Exception as exc:
-        category="integrity" if isinstance(exc,IntegrityError) else ("resource" if isinstance(exc,MemoryError) else ("scientific" if isinstance(exc,(ValueError,ArithmeticError)) else "worker_error"))
+        category="integrity" if isinstance(exc,IntegrityError) else ("resource" if isinstance(exc,(MemoryError,ResourceRefused)) else ("scientific" if isinstance(exc,(ValueError,ArithmeticError)) else "worker_error"))
         message={"ok":False,"category":category,"diagnostic":(type(exc).__name__+": "+str(exc))[:4096]}
     meta={"worker_seconds":time.perf_counter()-start,"cpu_seconds":time.process_time()-cpu,
           "warnings":[{"category":w.category.__name__,"message":str(w.message)[:1024]} for w in captured[:32]],

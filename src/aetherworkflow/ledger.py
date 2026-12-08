@@ -8,6 +8,7 @@ from .contracts import ArtifactRef,Node,schema_equal
 from .registry import resolve,infer_outputs
 from .artifacts import decode
 from .store import IntegrityError
+from .errors import ResourceRefused
 
 SUCCESS={"succeeded","cached"}
 TERMINAL=SUCCESS|{"failed","blocked","cancelled","interrupted","timed_out","resource_refused"}
@@ -114,7 +115,12 @@ class RunLedger:
             if r["status"]!="running" or r["cancel_requested"]:
                 raise IntegrityError("run not accepting attempts")
             if c.execute("SELECT COUNT(*) FROM attempts WHERE run_id=?",(run,)).fetchone()[0]>=attempt_cap:
-                raise ValueError("attempt cap exhausted")
+                raise ResourceRefused("attempt cap exhausted")
+            previous=c.execute("SELECT COUNT(*) FROM attempts WHERE run_id=? AND node_id=?",(run,node)).fetchone()[0]
+            if previous:
+                old=c.execute("SELECT inputs,seed FROM logical_nodes WHERE run_id=? AND node_id=?",(run,node)).fetchone()
+                if old["inputs"]!=canonical(_doc(inputs)) or old["seed"]!=(None if seed is None else canonical(seed)):
+                    raise IntegrityError("retry changed logical inputs or seed")
             cur=c.execute("UPDATE logical_nodes SET state='running',inputs=?,seed=?,diagnostic=NULL WHERE run_id=? AND node_id=? AND state='ready'",(canonical(_doc(inputs)),None if seed is None else canonical(seed),run,node))
             if cur.rowcount!=1:raise IntegrityError("invalid attempt transition")
             c.execute("INSERT INTO attempts(id,run_id,node_id,epoch,lease,status,seed,started) VALUES(?,?,?,?,?,?,?,?)",(aid,run,node,r["epoch"],lease,"running",None if seed is None else canonical(seed),now()))
@@ -163,6 +169,36 @@ class RunLedger:
             c.execute("UPDATE attempts SET status=?,finished=?,elapsed=?,diagnostic=?,worker_meta=? WHERE id=?",(state,now(),elapsed,diagnostic,canonical(worker_meta or {}),a.id))
             c.execute("UPDATE logical_nodes SET state=?,diagnostic=?,outputs=? WHERE run_id=? AND node_id=?",(state,diagnostic,b"{}",a.run_id,a.node))
             self._event(c,a.run_id,"attempt_"+state,a.node,a.id,{"state":state,"diagnostic":diagnostic,"elapsed":elapsed})
+
+    def can_retry(self,run,node,retries,cap):
+        with self.store.connection() as c:
+            count=c.execute("SELECT COUNT(*) FROM attempts WHERE run_id=? AND node_id=?",(run,node)).fetchone()[0]
+            total=c.execute("SELECT COUNT(*) FROM attempts WHERE run_id=?",(run,)).fetchone()[0]
+        return count<=retries and total<cap
+
+    def retry(self,a,diagnostic,elapsed,worker_meta=None):
+        diagnostic=str(diagnostic)[:4096]
+        with self.store.transaction() as c:
+            self._active(c,a)
+            c.execute("UPDATE attempts SET status='failed',finished=?,elapsed=?,diagnostic=?,worker_meta=? WHERE id=?",(now(),elapsed,diagnostic,canonical(worker_meta or {}),a.id))
+            c.execute("UPDATE logical_nodes SET state='pending',diagnostic=? WHERE run_id=? AND node_id=?",(diagnostic,a.run_id,a.node))
+            self._event(c,a.run_id,"attempt_retryable_failed",a.node,a.id,{"state":"pending","diagnostic":diagnostic,"elapsed":elapsed})
+
+    def cancel(self,run,elapsed_by_attempt):
+        with self.store.transaction() as c:
+            r=c.execute("SELECT status,cancel_requested FROM runs WHERE id=?",(run,)).fetchone()
+            if r is None:raise ValueError("unknown run")
+            if r["status"] not in ("queued","running"):return False
+            if r["cancel_requested"]:return True
+            c.execute("UPDATE runs SET cancel_requested=1,epoch=epoch+1 WHERE id=?",(run,))
+            self._event(c,run,"run_cancel_requested",payload={"fenced":True})
+            for a in c.execute("SELECT id,node_id FROM attempts WHERE run_id=? AND status='running'",(run,)).fetchall():
+                c.execute("UPDATE attempts SET status='cancelled',finished=?,elapsed=?,diagnostic=? WHERE id=?",(now(),elapsed_by_attempt.get(a["id"]),"cancelled before commit",a["id"]))
+                self._event(c,run,"attempt_cancelled",a["node_id"],a["id"],{"state":"cancelled","diagnostic":"cancelled before commit"})
+            for n in c.execute("SELECT node_id,state FROM logical_nodes WHERE run_id=? AND state IN ('pending','ready','running')",(run,)).fetchall():
+                c.execute("UPDATE logical_nodes SET state='cancelled',diagnostic='user cancellation' WHERE run_id=? AND node_id=?",(run,n["node_id"]))
+                if n["state"]!="running":self._event(c,run,"node_cancelled",n["node_id"],payload={"state":"cancelled","diagnostic":"user cancellation"})
+        return True
 
     def terminal_without_attempt(self,run,node,state,diagnostic):
         if state not in {"blocked","failed","resource_refused","cancelled","interrupted"}:

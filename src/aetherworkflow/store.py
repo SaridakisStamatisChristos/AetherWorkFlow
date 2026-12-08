@@ -9,6 +9,7 @@ from pathlib import Path
 from .canonical import canonical, loads, sha, digest
 from .contracts import ArtifactRef, Workflow, Layout, Schema
 from .artifacts import encode, decode, MAX_ARTIFACT, MAX_INPUT
+from .errors import ResourceRefused
 
 QUOTA = 1024**3
 
@@ -57,7 +58,7 @@ class Store:
         if initialize:
             self.root.mkdir(parents=True,exist_ok=True)
             with self.owner():
-                for p in (self.blobs,self.staging,self.root/"backup",self.root/"exports"):
+                for p in (self.blobs,self.staging,self.root/"backup",self.root/"exports",self.root/"requests"):
                     _safe(p).mkdir(parents=True,exist_ok=True)
                 with self.connection() as c:
                     v=c.execute("PRAGMA user_version").fetchone()[0]
@@ -154,7 +155,7 @@ class Store:
             return
         total=sum(_safe(q).stat().st_size for q in self.blobs.iterdir() if q.is_file())
         if total+ref.size>self.quota:
-            raise ValueError("project artifact quota exceeded")
+            raise ResourceRefused("project artifact quota exceeded")
         fd,temp=tempfile.mkstemp(prefix="blob-",dir=_safe(self.staging))
         try:
             with os.fdopen(fd,"wb") as f:
