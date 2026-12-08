@@ -100,7 +100,7 @@ class GraphIndex:
             if e.from_node not in self.specs or e.to_node not in self.specs:
                 continue
             source={p.name:p for p in self.specs[e.from_node].outputs}
-            target={p.name:p for p in self.specs[e.to_node].inputs}
+            target={p.name:p for p in self.specs[e.to_node].inputs if not p.external}
             if e.from_port not in source or e.to_port not in target:
                 self.structural.append(Diagnostic("invalid_port",path,"expected output-to-input named port"))
                 continue
@@ -192,7 +192,7 @@ class GraphIndex:
             if other==node or nx.has_path(self.graph,other,node):
                 continue
             for target in spec.inputs:
-                if target.name in self.incoming[other] or not set(source.kinds)&set(target.kinds):
+                if target.external or target.name in self.incoming[other] or not set(source.kinds)&set(target.kinds):
                     continue
                 if source.dtypes and target.dtypes and not set(source.dtypes)&set(target.dtypes):
                     continue

@@ -33,6 +33,9 @@ class Workspace:
         return validate(wf)
     def connection_candidates(self,wf,node,port):
         return GraphIndex(wf).candidates(node,port)
+    def compile(self,revision,targets=None,*,settings=None,root_seed=None):
+        from .planner import compile_revision
+        return compile_revision(self.store,revision,targets,settings=settings,root_seed=root_seed)
     def operations(self):
         return operation_inventory()
     def read(self,ref):

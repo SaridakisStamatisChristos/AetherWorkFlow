@@ -17,6 +17,7 @@ def main(argv=None):
     i=asub.add_parser("inspect");i.add_argument("digest")
     ingest=asub.add_parser("ingest");ingest.add_argument("path")
     sub.add_parser("schemas")
+    p=sub.add_parser("plan");p.add_argument("workflow");p.add_argument("--target",action="append");p.add_argument("--seed",type=int);p.add_argument("--workers",type=int,default=2)
     args=parser.parse_args(argv)
     code=0
     try:
@@ -38,6 +39,13 @@ def main(argv=None):
                 ws=Workspace.open(args.root)
                 if args.command=="diagnostic":
                     result=ws.diagnostic_graph(args.value)
+                elif args.command=="plan":
+                    from .planner import compile_workflow,Settings
+                    from .contracts import OutputRef
+                    targets=None if args.target is None else [OutputRef(node=t.split(":",1)[0],port=t.split(":",1)[1]) for t in args.target if ":" in t]
+                    if args.target is not None and len(targets)!=len(args.target):
+                        raise ValueError("target must be node:port")
+                    result=compile_workflow(load_workflow(args.workflow),targets,store=ws.store,settings=Settings(workers=args.workers),root_seed=args.seed).document()
                 elif args.command=="save":
                     rev=ws.save(load_workflow(args.workflow),expected_revision=args.expected_revision)
                     result={"id":rev.id,"semantic_digest":rev.semantic_digest,"layout_digest":rev.layout_digest}

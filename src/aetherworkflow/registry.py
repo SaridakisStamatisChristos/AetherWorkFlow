@@ -6,10 +6,10 @@ from typing import Callable, Any, Literal
 import inspect
 import numpy as np
 from pydantic import Field,model_validator
-from .contracts import Contract,Schema,Axis,Node
+from .contracts import Contract,Schema,Axis,Node,ArtifactRef
 from .canonical import canonical,digest,sha
 from .units import validate_schema,validate_unit
-from .artifacts import encode
+from .artifacts import encode,decode
 
 class Params(Contract):
     pass
@@ -64,6 +64,8 @@ class ScaleParams(Params):
 class Value:
     schema: Schema
     data: Any
+    reference: ArtifactRef|None=None
+    raw: bytes|None=None
 
 @dataclass(frozen=True)
 class PortRule:
@@ -71,12 +73,13 @@ class PortRule:
     kinds: tuple[str,...]
     dtypes: tuple[str,...]=()
     optional: bool=False
+    external: bool=False
     def accept(self,schema):
         validate_schema(schema)
         if schema.kind not in self.kinds or (self.dtypes and schema.dtype not in self.dtypes):
             raise ValueError(f"port {self.name}: incompatible kind/dtype {schema.kind}/{schema.dtype}")
     def document(self):
-        return {"name":self.name,"kinds":list(self.kinds),"dtypes":list(self.dtypes),"optional":self.optional}
+        return {"name":self.name,"kinds":list(self.kinds),"dtypes":list(self.dtypes),"optional":self.optional,"external":self.external}
 
 @dataclass(frozen=True)
 class OperationSpec:
@@ -148,7 +151,21 @@ TEXT_PORT=PortRule("value",("text",),("utf8",))
 SCALAR_PORT=PortRule("value",("scalar",),("int64","float64","bool"))
 ARRAY_PORT=PortRule("values",("array",),("int64","float64"))
 
+class ArtifactSourceParams(Params):
+    ref: ArtifactRef
+
+def _source_schema(p,inputs):
+    return {"artifact":p.ref.schema_}
+
+def _source(p,inputs,seed):
+    v=inputs["artifact"]
+    if v.reference!=p.ref or v.raw is None:
+        raise ValueError("external source identity mismatch")
+    return {"artifact":v}
+
+ARTIFACT_KINDS=("scalar","array","table","diagnostic","image","text","raw")
 CORE=(
+    OperationSpec("artifact.source","1",ArtifactSourceParams,(PortRule("artifact",ARTIFACT_KINDS,external=True),),(PortRule("artifact",ARTIFACT_KINDS),),_source_schema,_source),
     OperationSpec("diagnostic.identity","1",IdentityParams,(PortRule("value",("text",),("utf8",),True),),(TEXT_PORT,),_schema_text,_identity),
     OperationSpec("text.literal","1",TextParams,(),(TEXT_PORT,),_schema_text,_text),
     OperationSpec("scalar.literal","1",ScalarParams,(),(SCALAR_PORT,),_schema_scalar,_scalar),
@@ -178,10 +195,10 @@ def resolve(node):
 def inventory():
     return [REGISTRY[k].document() for k in sorted(REGISTRY)]
 
-def required_inputs(spec,params):
+def required_inputs(spec,params,include_external=False):
     if spec.id=="diagnostic.identity":
         return set() if params.value is not None else {"value"}
-    return {p.name for p in spec.inputs if not p.optional}
+    return {p.name for p in spec.inputs if not p.optional and (include_external or not p.external)}
 
 def infer_outputs(spec,params,inputs,*,complete=False):
     ports={p.name:p for p in spec.inputs}
@@ -192,7 +209,7 @@ def infer_outputs(spec,params,inputs,*,complete=False):
             ports[k].accept(s)
     if spec.id=="diagnostic.identity" and params.value is not None and "value" in inputs:
         raise ValueError("input and parameter both assigned")
-    if complete and required_inputs(spec,params)-set(inputs):
+    if complete and required_inputs(spec,params,include_external=True)-set(inputs):
         raise ValueError("missing required input")
     out=spec.infer(params,inputs)
     if set(out)!={p.name for p in spec.outputs}:
@@ -202,15 +219,25 @@ def infer_outputs(spec,params,inputs,*,complete=False):
             p.accept(out[p.name])
     return out
 
+def _value_bytes(v):
+    if v.reference is None and v.raw is None:
+        return encode(v.data,v.schema)
+    if v.reference is None or v.raw is None or v.reference.schema_!=v.schema:
+        raise ValueError("inconsistent exact artifact value")
+    decode(v.reference,v.raw)
+    return v.reference,v.raw
+
 def invoke_spec(spec,params,inputs,seed=None):
     if spec.seed_policy=="required" and seed is None:
         raise ValueError("effective seed required")
     if spec.seed_policy=="none" and seed is not None:
         raise ValueError("unexpected seed")
     expected=infer_outputs(spec,params,{k:v.schema for k,v in inputs.items()},complete=True)
-    for v in inputs.values():
-        encode(v.data,v.schema)
-    values=spec.compute(params,inputs,seed)
+    verified={}
+    for k,v in inputs.items():
+        ref,raw=_value_bytes(v)
+        verified[k]=Value(v.schema,decode(ref,raw),ref,raw)
+    values=spec.compute(params,verified,seed)
     if set(values)!=set(expected):
         raise ValueError("output port set mismatch")
     result={}
@@ -221,7 +248,7 @@ def invoke_spec(spec,params,inputs,seed=None):
         p.accept(v.schema)
         if expected[p.name] is not None and expected[p.name]!=v.schema:
             raise ValueError("output schema mismatch")
-        result[p.name]=encode(v.data,v.schema)
+        result[p.name]=_value_bytes(v)
     return result
 
 def invoke(node,inputs,seed=None):

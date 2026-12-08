@@ -12,7 +12,7 @@ DType = Literal["int64", "float64", "bool", "utf8", "arrow", "json", "png", "byt
 class Contract(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True, allow_inf_nan=False)
     def document(self):
-        return self.model_dump(mode="json")
+        return self.model_dump(mode="json",by_alias=True)
 
 class Axis(Contract):
     name: Identifier
