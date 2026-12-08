@@ -1,0 +1,82 @@
+{
+  "run": 48182200528,
+  "source_sha": "f7c04ad9c6a96446a27295b27ad8c8fd945191a8",
+  "fully_observed_green": true,
+  "total_test_executions": 668,
+  "failures": 0,
+  "skips": 0,
+  "jobs": [
+    {
+      "cell": "ubuntu",
+      "python": "3.11",
+      "job_id": 147887864794,
+      "artifact_id": 16227852919,
+      "artifact_sha256": "sha256:b1d991c0aafda9793a1ef7da4525243e84a2a9dad6d814ce39b4df47b0ffe41e",
+      "expires_at": "2027-01-07T23:04:24Z",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 167
+      },
+      "wheel_sha256": "f22d87456690fbe8dc06993356cb7f82a4cc0478ebb0b2025b32765fea35b877",
+      "sdist_sha256": "d6f18edbf29943c44f88fbd9cc145122c31955eb8a6dfed153ad112f80d3aec5",
+      "independent_archive_and_member_hashes_verified": true,
+      "git_blob_match": "10/10 exact bytes"
+    },
+    {
+      "cell": "windows",
+      "python": "3.12",
+      "job_id": 147887865072,
+      "artifact_id": 16227369132,
+      "artifact_sha256": "sha256:23c439162855cb74c2c046fc00fd8ca1f4b3fc522f14db959c13ce657d787f7b",
+      "expires_at": "2027-01-07T23:07:46Z",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 167
+      },
+      "wheel_sha256": "8f03ba35caa66eac74a8c92cde1077130cf1957dbed80d0c390e52692540dd82",
+      "sdist_sha256": "412ee3fa6d4d4fc5644db98aab6a87a5c88cc3c9295c43e6cb2c0c8bf4e3c771",
+      "independent_archive_and_member_hashes_verified": true,
+      "git_blob_match": "10/10 after CRLF-to-LF checkout normalization"
+    },
+    {
+      "cell": "windows",
+      "python": "3.11",
+      "job_id": 147887865175,
+      "artifact_id": 16226668423,
+      "artifact_sha256": "sha256:e3ad2b69ce8624c6284422ea2099436560b516ea420292f85a9779f9a296ed6a",
+      "expires_at": "2027-01-07T23:08:26Z",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 167
+      },
+      "wheel_sha256": "f51b70e18b06d46bed0c1c46d8e353bf2f1b6325154ae310ecf31c078583f73b",
+      "sdist_sha256": "a7d771287161e117c19bab8677c4ea19f7ca7ced78ce2049130b9eef20bdbd8d",
+      "independent_archive_and_member_hashes_verified": true,
+      "git_blob_match": "10/10 after CRLF-to-LF checkout normalization"
+    },
+    {
+      "cell": "ubuntu",
+      "python": "3.12",
+      "job_id": 147887865275,
+      "artifact_id": 16228765326,
+      "artifact_sha256": "sha256:e5d2c9369252e65eb084c9713a9b28e157c4c4ed159082648aae2da7e490ca17",
+      "expires_at": "2027-01-07T23:03:46Z",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 167
+      },
+      "wheel_sha256": "f22d87456690fbe8dc06993356cb7f82a4cc0478ebb0b2025b32765fea35b877",
+      "sdist_sha256": "115d8b5f4033db73b74b9d207dd54f7803c122fb430f22a3ddc95c0456e53dc5",
+      "independent_archive_and_member_hashes_verified": true,
+      "git_blob_match": "10/10 exact bytes"
+    }
+  ]
+}
