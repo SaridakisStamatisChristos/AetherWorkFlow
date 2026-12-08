@@ -157,7 +157,7 @@ def rehydrate(store,path):
                 c.execute("INSERT OR IGNORE INTO imported_bundles VALUES(?,?,?,?,?,?)",(result["id"],_json(result["manifest"]),_json(docs["workflow.json"]),_json(docs["layout.json"]),_json(docs["run.json"]),_json(docs["cache_origins.json"])))
     return {"id":result["id"],"workflow":docs["workflow.json"],"layout":docs["layout.json"],"run":docs["run.json"],"execution_performed":False}
 
-def replay(workspace,path,*,atol=0.0,rtol=0.0):
+def prepare_replay(workspace,path):
     imported=rehydrate(workspace.store,path);prior=RunRecord(imported["run"])
     old=Plan.from_document(imported["run"]["plan"])
     wf=Workflow.model_validate(imported["workflow"]);layout=Layout.model_validate(imported["layout"])
@@ -170,5 +170,11 @@ def replay(workspace,path,*,atol=0.0,rtol=0.0):
         row=c.execute("SELECT revision FROM heads WHERE graph_id=?",(wf.graph_id,)).fetchone()
     rev=workspace.save(wf,layout,expected_revision=row[0] if row else None)
     plan=workspace.compile(rev.id,old.targets,settings=settings,root_seed=old.body["root_seed"])
+    return imported["id"],prior,plan
+
+def replay(workspace,path,*,atol=0.0,rtol=0.0):
+    from .evidence import _tolerances
+    _tolerances(atol,rtol)
+    imported,prior,plan=prepare_replay(workspace,path)
     actual=workspace.run(plan)
-    return {"import_id":imported["id"],"reference_run":prior.id,"run":actual.document(),"comparison":compare_runs(workspace.store,actual,prior,atol=atol,rtol=rtol),"fresh_no_cache":True}
+    return {"import_id":imported,"reference_run":prior.id,"run":actual.document(),"comparison":compare_runs(workspace.store,actual,prior,atol=atol,rtol=rtol),"fresh_no_cache":True}

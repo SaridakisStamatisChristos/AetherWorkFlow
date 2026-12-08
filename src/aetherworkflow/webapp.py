@@ -30,7 +30,7 @@ class Workstation(ThreadingHTTPServer):
     def __init__(self,root,port=0):
         self.workspace=Workspace.open(root)
         self.token=secrets.token_urlsafe(32)
-        self.job_lock=threading.Lock();self.job=None;self.job_thread=None
+        self.job_lock=threading.RLock();self.job=None;self.job_thread=None
         from .drafts import DraftStore
         self.drafts=DraftStore(self.workspace.store.root)
         self.uploads=Path(tempfile.mkdtemp(prefix='aether-review-'))
@@ -77,6 +77,15 @@ class Workstation(ThreadingHTTPServer):
         if path=="/api/bundle/import":
             p=self.upload_path(data["id"]);imported=ws.import_bundle(p)
             return {"project":project(Workflow.model_validate(imported["workflow"]),Layout.model_validate(imported["layout"])),"id":imported["id"],"execution_performed":False}
+        if path=="/api/bundle/replay":
+            if data.get("fresh_no_cache") is not True:raise ValueError("explicit fresh replay approval required")
+            from .bundles import prepare_replay
+            from .evidence import _tolerances
+            atol=data.get("atol",0.0);rtol=data.get("rtol",0.0);_tolerances(atol,rtol)
+            with self.job_lock:
+                if self.job_thread and self.job_thread.is_alive():raise BusyError("one active local run at a time")
+                imported,prior,plan=prepare_replay(ws,self.upload_path(data["id"]))
+                return self.start_run(plan,replay=(imported,prior,atol,rtol))
         if path=="/api/plan":return self.plan_preview(self.compile_request(data))
         if path=="/api/run":
             plan=self.compile_request(data)
@@ -126,7 +135,7 @@ class Workstation(ThreadingHTTPServer):
         return {"plan_id":plan.id,"revision":plan.revision,"selection":b["selection"],"estimates":b["estimates"],
                 "settings":b["settings"],"root_seed":None if b["root_seed"] is None else str(b["root_seed"]),"environment":b["environment_fingerprint"],
                 "operation_fingerprints":b["operations"],"output_schemas_json":canonical(b["output_schemas"]).decode()}
-    def start_run(self,plan,resume=None):
+    def start_run(self,plan,resume=None,replay=None):
         from .scheduler import run_parallel
         with self.job_lock:
             if self.job_thread and self.job_thread.is_alive():raise BusyError("one active local run at a time")
@@ -136,7 +145,12 @@ class Workstation(ThreadingHTTPServer):
             def execute():
                 try:
                     record=run_parallel(self.workspace.store,plan,_on_run=started,_resume_run=resume)
-                    with self.job_lock:self.job.update(run_id=record.id,state="finished",status=record.status)
+                    result={}
+                    if replay is not None:
+                        from .evidence import compare_runs
+                        imported,prior,atol,rtol=replay
+                        result={"replay":{"import_id":imported,"reference_run":prior.id,"fresh_no_cache":True,"comparison":compare_runs(self.workspace.store,record,prior,atol=atol,rtol=rtol)}}
+                    with self.job_lock:self.job.update(run_id=record.id,state="finished",status=record.status,**result)
                 except Exception as exc:
                     with self.job_lock:self.job.update(state="error",error=(type(exc).__name__+": "+str(exc))[:4096])
             self.job_thread=threading.Thread(target=execute,name="aether-local-controller",daemon=False)

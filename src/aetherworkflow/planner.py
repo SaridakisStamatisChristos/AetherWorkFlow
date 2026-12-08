@@ -67,6 +67,8 @@ class Plan:
     def from_document(cls,doc):
         if set(doc)!={"id","revision","body"} or digest(doc["body"])!=doc["id"]:
             raise IntegrityError("plan digest mismatch")
+        if type(doc["body"].get("schema_version")) is not int or doc["body"]["schema_version"]!=1:
+            raise ValueError("unsupported plan schema version")
         if doc["revision"] is not None and (type(doc["revision"]) is not str or len(doc["revision"])!=32 or any(c not in "0123456789abcdef" for c in doc["revision"])):
             raise ValueError("invalid revision identity")
         return cls(canonical(doc))

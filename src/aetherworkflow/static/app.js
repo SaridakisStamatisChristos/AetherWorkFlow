@@ -19,7 +19,7 @@ function serial(){
 function payload(){return {workflow_json:serial(),layout:state.layout,expected_revision:state.revision}}
 function checkpoint(){undo.push(clone(state));if(undo.length>50)undo.shift();redo=[];dirty=true}
 function change(fn){checkpoint();fn();render();message("Unsaved draft");scheduleDraft()}
-function setState(v){resetDraftSession();state=v;selected=null;undo=[];redo=[];dirty=false;view={x:0,y:0,w:900,h:550};render();message(state.revision?"Opened "+state.revision:"Inert draft; not executed")}
+function setState(v){resetDraftSession();state=v;selected=null;undo=[];redo=[];dirty=false;view=clone(state.layout.viewport||{x:0,y:0,w:900,h:550});render();message(state.revision?"Opened "+state.revision:"Inert draft; not executed")}
 function option(value,label){const e=document.createElement("option");e.value=value;e.textContent=label??value;return e}
 function fill(el,values){const prev=el.value;el.replaceChildren(...values.map(v=>option(v.value,v.label)));if(values.some(v=>v.value===prev))el.value=prev}
 function palette(){
@@ -66,7 +66,7 @@ function render(){
   $("selected").textContent=selected?"Editing "+selected:"Select a node.";renderPorts();canvas();
   if(typeof renderExecution==="function")renderExecution();
 }
-function fit(){const ps=state.nodes.map(position);view={x:0,y:0,w:Math.max(900,...ps.map(p=>p[0]+250)),h:Math.max(550,...ps.map(p=>p[1]+130))};canvas()}
+function fit(){const ps=state.nodes.map(position);change(()=>{view={x:0,y:0,w:Math.max(900,...ps.map(p=>p[0]+250)),h:Math.max(550,...ps.map(p=>p[1]+130))};state.layout.viewport=clone(view)})}
 async function validate(){const v=await request("/api/validate",payload());$("diagnostics").replaceChildren(...v.diagnostics.map(d=>text("li",d.path+" · "+d.message)));$("validation-summary").textContent=v.diagnostics.length?v.diagnostics.length+" diagnostic(s)":"Graph structurally valid";$("schemas").textContent=v.outputs_json;$("order").textContent=v.order.join(" → ");return v}
 async function save(){const v=await request("/api/save",payload());state.revision=v.revision;dirty=false;render();message("Saved revision "+v.revision);await revisions()}
 async function revisions(){const list=await request("/api/revisions");$("revisions").replaceChildren(...list.map(r=>button(r.graph_id+" · "+r.id.slice(0,10),()=>task(async()=>{if(dirty&&!confirm("Discard unsaved draft?"))return;setState(await request("/api/revision?id="+encodeURIComponent(r.id)))}))))}
@@ -80,17 +80,19 @@ $("connect").addEventListener("click",()=>task(async()=>{const e={from_node:$("f
 $("validate").addEventListener("click",()=>task(validate));$("save").addEventListener("click",()=>task(save));
 $("load").addEventListener("click",()=>task(async()=>{const id=$("revision-id").value;if(dirty&&!confirm("Discard unsaved draft?"))return;setState(await request("/api/revision?id="+encodeURIComponent(id)))}));
 $("new").addEventListener("click",()=>{if(!dirty||confirm("Discard unsaved draft?"))setState(empty())});
-$("undo").addEventListener("click",()=>{if(!undo.length)return;redo.push(clone(state));state=undo.pop();selected=null;dirty=true;render();message("Undo · unsaved draft");scheduleDraft()});
-$("redo").addEventListener("click",()=>{if(!redo.length)return;undo.push(clone(state));state=redo.pop();selected=null;dirty=true;render();message("Redo · unsaved draft");scheduleDraft()});
+$("undo").addEventListener("click",()=>{if(!undo.length)return;redo.push(clone(state));state=undo.pop();view=clone(state.layout.viewport||{x:0,y:0,w:900,h:550});selected=null;dirty=true;render();message("Undo · unsaved draft");scheduleDraft()});
+$("redo").addEventListener("click",()=>{if(!redo.length)return;undo.push(clone(state));state=redo.pop();view=clone(state.layout.viewport||{x:0,y:0,w:900,h:550});selected=null;dirty=true;render();message("Redo · unsaved draft");scheduleDraft()});
 $("refresh-revisions").addEventListener("click",()=>task(revisions));
 $("file-open").addEventListener("change",()=>task(async()=>{const f=$("file-open").files[0];if(!f)return;if(f.size>2*1024*1024)throw Error("Workflow size limit");if(dirty&&!confirm("Discard unsaved draft?"))return;setState(await request("/api/open",{workflow_json:await f.text()}));dirty=true;message("Imported inert draft; not executed");scheduleDraft()}));
-$("zoom-in").addEventListener("click",()=>{view.w*=.8;view.h*=.8;canvas()});$("zoom-out").addEventListener("click",()=>{view.w*=1.25;view.h*=1.25;canvas()});$("fit").addEventListener("click",fit);
+function zoom(factor){change(()=>{view.w=Math.min(1e9,Math.max(1,view.w*factor));view.h=Math.min(1e9,Math.max(1,view.h*factor));state.layout.viewport=clone(view)})}
+$("zoom-in").addEventListener("click",()=>zoom(.8));$("zoom-out").addEventListener("click",()=>zoom(1.25));$("fit").addEventListener("click",fit);
 const c=$("canvas");
 function coords(e){const pt=c.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(c.getScreenCTM().inverse())}
-c.addEventListener("pointerdown",e=>{const g=e.target.closest("[data-node]"),p=coords(e);if(g){const id=g.dataset.node,n=node(id),pos=position(n,state.nodes.indexOf(n));selectNode(id);checkpoint();drag={id,x:p.x,y:p.y,px:pos[0],py:pos[1]}}else drag={id:null,x:e.clientX,y:e.clientY,px:view.x,py:view.y};c.setPointerCapture(e.pointerId)});
-c.addEventListener("pointermove",e=>{if(!drag)return;if(drag.id){const p=coords(e);state.layout.node_positions[drag.id]=[drag.px+p.x-drag.x,drag.py+p.y-drag.y]}else{const r=c.getBoundingClientRect();view.x=drag.px-(e.clientX-drag.x)*view.w/r.width;view.y=drag.py-(e.clientY-drag.y)*view.h/r.height}canvas()});
-c.addEventListener("pointerup",()=>{if(drag?.id){render();message("Layout changed · unsaved draft");scheduleDraft()}drag=null});
-c.addEventListener("pointercancel",()=>{drag=null});
+c.addEventListener("pointerdown",e=>{const g=e.target.closest("[data-node]"),p=coords(e);if(g){const id=g.dataset.node,n=node(id),pos=position(n,state.nodes.indexOf(n));selectNode(id);checkpoint();drag={id,x:p.x,y:p.y,px:pos[0],py:pos[1]}}else{checkpoint();drag={id:null,x:e.clientX,y:e.clientY,px:view.x,py:view.y}}c.setPointerCapture(e.pointerId)});
+c.addEventListener("pointermove",e=>{if(!drag)return;if(drag.id){const p=coords(e);state.layout.node_positions[drag.id]=[drag.px+p.x-drag.x,drag.py+p.y-drag.y]}else{const r=c.getBoundingClientRect();view.x=Math.max(-1e9,Math.min(1e9,drag.px-(e.clientX-drag.x)*view.w/r.width));view.y=Math.max(-1e9,Math.min(1e9,drag.py-(e.clientY-drag.y)*view.h/r.height));state.layout.viewport=clone(view)}canvas()});
+function endDrag(){if(drag){render();message("Layout changed · unsaved draft");scheduleDraft()}drag=null}
+c.addEventListener("pointerup",endDrag);
+c.addEventListener("pointercancel",endDrag);
 task(async()=>{token=(await request("/api/session")).token;const list=await request("/api/operations");ops=Object.fromEntries(list.map(o=>[o.id,o]));palette();render();await revisions();message("Ready · offline local session")});
 
 let preview=null,activeRun=null,currentSnapshot=null,cursor=0,eventLines=[],polling=false,followJob=null;
@@ -130,6 +132,7 @@ async function poll(){
     const j=await request("/api/job");
     if(j&&j.run_id&&(followJob===j.id||(!activeRun&&["starting","running"].includes(j.state))))chooseRun(j.run_id);
     if(j?.state==="error")message(j.error);
+    if(j?.replay&&followJob===j.id)$("bundle-replay-result").textContent="Fresh no-cache replay: "+j.replay.comparison.status+" · reference "+j.replay.reference_run;
     const rows=await refreshRuns();
     if(!activeRun&&rows.length&&!(followJob&&j?.state==="starting"))chooseRun(j?.run_id||rows[0].id);
     if(activeRun){$("run-select").value=activeRun;showRun(await request("/api/run?id="+encodeURIComponent(activeRun)+"&after="+cursor))}
@@ -169,7 +172,8 @@ function scheduleDraft(){
 $("draft-refresh").onclick=()=>task(async()=>{const v=await request("/api/drafts");$("draft-list").replaceChildren(...v.map(d=>button(d.graph_id+" · "+d.id.slice(0,10),()=>task(async()=>{if(dirty&&!confirm("Open another recovery draft?"))return;const x=await request("/api/draft?id="+d.id);setState(x.project);dirty=true;draftId=crypto.randomUUID().replaceAll("-","");render();message("Recovered draft; not executed")}))))});
 $("restore").onclick=()=>task(async()=>{if(dirty)throw Error("Preserve or save current draft before restore");if(!state.revision)throw Error("Open current revision before restore");setState(await request("/api/restore",{revision:$("restore-revision").value,expected_revision:state.revision}));await revisions()});
 async function upload(path,file){if(!file)throw Error("Select local file");const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Aether-Token":token},body:file});const v=await r.json();if(!r.ok)throw Error(v.error);return v}
-$("bundle-review").onclick=()=>task(async()=>{reviewId=null;$("bundle-import").disabled=true;const v=await upload("/api/bundle/upload",$("bundle-file").files[0]);reviewId=v.review_id;$("bundle-review-result").textContent=JSON.stringify(v.verification,null,2);$("bundle-import").disabled=false});
+$("bundle-review").onclick=()=>task(async()=>{reviewId=null;$("bundle-import").disabled=true;$("bundle-replay").disabled=true;$("bundle-replay-result").textContent="";const v=await upload("/api/bundle/upload",$("bundle-file").files[0]);reviewId=v.review_id;$("bundle-review-result").textContent=JSON.stringify(v.verification,null,2);$("bundle-import").disabled=false;$("bundle-replay").disabled=false});
+$("bundle-replay").onclick=()=>task(async()=>{if(!reviewId||!confirm("Execute a fresh no-cache replay of the verified bundle?"))return;const j=await request("/api/bundle/replay",{id:reviewId,fresh_no_cache:true,atol:Number($("atol").value),rtol:Number($("rtol").value)});followJob=j.id;activeRun=null;$("bundle-replay-result").textContent="Fresh replay started";await poll()});
 $("bundle-import").onclick=()=>task(async()=>{if(dirty&&!confirm("Open verified bundle as new draft?"))return;const v=await request("/api/bundle/import",{id:reviewId});setState(v.project);dirty=true;render();scheduleDraft();message("Verified bundle imported inertly; not executed")});
 $("source-ingest").onclick=()=>task(async()=>{const v=await upload("/api/source/upload",$("source-file").files[0]);let id="source",i=1;while(node(id))id="source_"+(++i);change(()=>state.nodes.push({id,operation_id:"artifact.source",version:"1",parameters_json:'{"ref":'+v.reference_json+'}'}));selectNode(id)});
 

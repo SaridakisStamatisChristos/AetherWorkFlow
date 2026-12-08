@@ -126,14 +126,27 @@ class Workflow(Contract):
     def semantic_digest(self):
         return digest(self.semantic_document())
 
+class Viewport(Contract):
+    x: float = Field(ge=-1e9, le=1e9)
+    y: float = Field(ge=-1e9, le=1e9)
+    w: float = Field(ge=1, le=1e9)
+    h: float = Field(ge=1, le=1e9)
+
 class Layout(Contract):
+    viewport: Viewport | None = None
+    collapsed_groups: list[Identifier] | None = Field(default=None,max_length=1000)
     node_positions: dict[Identifier, list[float]] = Field(default_factory=dict, max_length=1000)
     @model_validator(mode="after")
     def valid(self):
         if any(len(p)!=2 for p in self.node_positions.values()):
             raise ValueError("position must have two coordinates")
+        if self.collapsed_groups is not None and len(set(self.collapsed_groups))!=len(self.collapsed_groups):
+            raise ValueError("duplicate collapsed group")
         canonical(self.document())
         return self
+    def document(self):
+        # Omit absent additions to preserve historical layout identities.
+        return self.model_dump(mode="json",by_alias=True,exclude_none=True)
 
 
 def schema_equal(a,b):
