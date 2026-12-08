@@ -1,11 +1,11 @@
 """Explicit no-clobber export; native bytes never change scientific identity."""
 import csv,io,os,tempfile
 from pathlib import Path
-from .store import _safe,_syncdir
+from .store import _safe,_syncdir,_case_unique
 from .canonical import sha
 
 def write_export(path,raw):
-    path=_safe(Path(os.path.abspath(os.fspath(path))))
+    path=_case_unique(_safe(Path(os.path.abspath(os.fspath(path)))))
     if path.exists():raise FileExistsError("export destination exists; choose a new path")
     path.parent.mkdir(parents=True,exist_ok=True)
     fd,tmp=tempfile.mkstemp(prefix=".export-",dir=path.parent)

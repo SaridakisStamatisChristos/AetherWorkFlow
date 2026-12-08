@@ -5,7 +5,7 @@ from .canonical import canonical,loads,sha,check,_pairs,_bad_constant
 from .contracts import Workflow,Layout,ArtifactRef
 from .planner import Plan
 from .ledger import RunRecord
-from .store import IntegrityError,_safe,_syncdir
+from .store import IntegrityError,_safe,_syncdir,_case_unique
 from .artifacts import decode,MAX_ARTIFACT
 from .evidence import graph_svg,report,compare_runs
 
@@ -116,7 +116,7 @@ def export_bundle(store,record,path,comparison=None):
               "plan.json":_json(run["plan"]),"run.json":_json(run),"artifacts.json":_json([refs[k].document() for k in sorted(refs)]),
               "cache_origins.json":_json(origins),"report.html":report(store,record).encode(),"graph.svg":graph_svg(record).encode()}
     if comparison is not None:metadata["comparison.json"]=_json(comparison)
-    path=_safe(Path(os.path.abspath(os.fspath(path))))
+    path=_case_unique(_safe(Path(os.path.abspath(os.fspath(path)))))
     if path.exists():raise FileExistsError("export destination exists; choose a new path")
     path.parent.mkdir(parents=True,exist_ok=True)
     fd,tmp=tempfile.mkstemp(prefix=".bundle-",dir=path.parent);os.close(fd)

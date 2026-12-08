@@ -199,6 +199,7 @@ class GraphIndex:
                 if source.dtypes and target.dtypes and not set(source.dtypes)&set(target.dtypes):
                     continue
                 try:
+                    if schema is not None:target.accept(schema)
                     inputs=self.inputs_for(other)
                     inputs[target.name]=schema
                     infer_outputs(spec,self.params[other],inputs)

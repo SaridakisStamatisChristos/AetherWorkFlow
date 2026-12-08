@@ -27,6 +27,7 @@ function palette(){
 }
 function help(){const o=ops[$("operation").value];$("op-help").textContent=o?"Inputs: "+o.inputs.map(p=>p.name+" ("+p.kinds.join("/")+")").join(", ")+" · Outputs: "+o.outputs.map(p=>p.name+" ("+p.kinds.join("/")+")").join(", ")+" · "+o.purity:""}
 function node(id){return state.nodes.find(n=>n.id===id)}
+function displayLabel(n){const l=state.node_labels?.[n.id];return typeof l==="string"&&l.length?l.slice(0,256):n.id}
 function selectNode(id){selected=id;render();const n=node(id);$("parameters").value=n?n.parameters_json:"";task(fields)}
 async function fields(){
   const n=node(selected);$("param-fields").replaceChildren();if(!n)return;
@@ -49,7 +50,8 @@ function canvas(){
   for(const e of state.edges){if(!pos.has(e.from_node)||!pos.has(e.to_node))continue;const [x,y]=pos.get(e.from_node),[u,v]=pos.get(e.to_node);c.append(svg("path",{d:"M "+(x+210)+" "+(y+48)+" C "+(x+235)+" "+(y+48)+" "+(u-25)+" "+(v+48)+" "+u+" "+(v+48),class:"edge-line"}))}
   shown.forEach((n,j)=>{
     const [x,y]=pos.get(n.id),g=svg("g",{transform:"translate("+x+" "+y+")",class:"node-box","data-node":n.id});
-    g.append(svg("rect",{width:210,height:94,rx:7,class:"node-rect"+(selected===n.id?" selected":"")}),svg("text",{x:10,y:20,class:"node-label"},n.id.slice(0,25)),svg("text",{x:10,y:38,class:"node-op"},n.operation_id.slice(0,31)));
+    g.append(svg("rect",{width:210,height:94,rx:7,class:"node-rect"+(selected===n.id?" selected":"")}),svg("text",{x:10,y:20,class:"node-label"},displayLabel(n).slice(0,25)),svg("text",{x:10,y:38,class:"node-op"},n.operation_id.slice(0,31)));
+    g.append(svg("title",{},displayLabel(n)));
     const o=ops[n.operation_id];g.append(svg("text",{x:10,y:59,class:"port-label"},"IN "+(o?.inputs.filter(p=>!p.external).map(p=>p.name).join(", ")||"—").slice(0,28)),svg("text",{x:10,y:77,class:"port-label"},"OUT "+(o?.outputs.map(p=>p.name).join(", ")||"—").slice(0,28)));
     c.append(g)
   });
@@ -60,7 +62,7 @@ function render(){
   $("undo").disabled=!undo.length;$("redo").disabled=!redo.length;
   const rows=state.nodes.map(n=>{const tr=document.createElement("tr"),actions=document.createElement("td");
     actions.append(button("Edit "+n.id,()=>selectNode(n.id)),button("Duplicate",()=>change(()=>{let j=2,id=n.id.slice(0,56)+"_"+j;while(node(id))id=n.id.slice(0,56)+"_"+(++j);state.nodes.push({...clone(n),id})})),button("Remove",()=>change(()=>{state.nodes=state.nodes.filter(v=>v.id!==n.id);state.edges=state.edges.filter(e=>e.from_node!==n.id&&e.to_node!==n.id);state.targets=state.targets.filter(t=>t.node!==n.id);delete state.layout.node_positions[n.id];if(selected===n.id){selected=null;$("parameters").value="";$("param-fields").replaceChildren()}})));
-    tr.append(text("td",n.id),text("td",n.operation_id),actions);return tr});
+    const name=text("td",n.id);if(displayLabel(n)!==n.id)name.append(text("div",displayLabel(n),"display-label"));tr.append(name,text("td",n.operation_id),actions);return tr});
   $("nodes").replaceChildren(...rows);
   $("edges").replaceChildren(...state.edges.map((e,j)=>{const tr=document.createElement("tr"),a=document.createElement("td");a.append(button("Disconnect",()=>change(()=>state.edges.splice(j,1))));tr.append(text("td",e.from_node+":"+e.from_port),text("td",e.to_node+":"+e.to_port),a);return tr}));
   $("selected").textContent=selected?"Editing "+selected:"Select a node.";renderPorts();canvas();

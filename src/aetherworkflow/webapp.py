@@ -16,7 +16,9 @@ CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' dat
 STATIC={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","application/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
 
 def project(wf,layout=None,revision=None):
-    return {"graph_id":wf.graph_id,"nodes":[{"id":n.id,"operation_id":n.operation_id,"version":n.version,"parameters_json":canonical(n.parameters).decode()} for n in wf.nodes],
+    labels=wf.metadata.get("node_labels",{})
+    labels=labels if isinstance(labels,dict) else {}
+    return {"node_labels":{n.id:labels[n.id][:256] for n in wf.nodes if isinstance(labels.get(n.id),str)},"graph_id":wf.graph_id,"nodes":[{"id":n.id,"operation_id":n.operation_id,"version":n.version,"parameters_json":canonical(n.parameters).decode()} for n in wf.nodes],
             "edges":[e.document() for e in wf.edges],"targets":[t.document() for t in wf.targets],
             "metadata_json":canonical(wf.metadata).decode(),"layout":(layout or Layout()).document(),"revision":revision}
 

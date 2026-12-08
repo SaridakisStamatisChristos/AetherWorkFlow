@@ -37,6 +37,16 @@ def _safe(p):
             raise IntegrityError("symlink/reparse point refused: "+str(part))
     return p
 
+def _case_unique(path):
+    """Refuse an existing case-equivalent alias at an explicitly selected leaf.
+    This is portable name policy, not protection from hostile filesystem races.
+    """
+    if path.parent.is_dir():
+        matches=[entry.name for entry in path.parent.iterdir() if entry.name.casefold()==path.name.casefold()]
+        if any(name!=path.name for name in matches):
+            raise IntegrityError("case-colliding path: "+str(path))
+    return path
+
 def _hex(value):
     if type(value) is not str or len(value)!=64 or any(c not in "0123456789abcdef" for c in value):
         raise ValueError("invalid digest")
@@ -54,7 +64,7 @@ class Store:
     def __init__(self,root,*,initialize=True,quota=QUOTA):
         if type(quota) is not int or not 1<=quota<=QUOTA:
             raise ValueError("invalid quota")
-        self.root=_safe(Path(os.path.abspath(os.fspath(root))))
+        self.root=_case_unique(_safe(Path(os.path.abspath(os.fspath(root)))))
         self.quota=quota
         self.db=self.root/"state.sqlite"
         self.blobs=self.root/"blobs"/"sha256"
@@ -213,7 +223,7 @@ class Store:
         return ref
 
     def ingest(self,path):
-        p=_safe(Path(os.path.abspath(os.fspath(path))))
+        p=_case_unique(_safe(Path(os.path.abspath(os.fspath(path)))))
         if not p.is_file():
             raise ValueError("input must be a regular file")
         if p.stat().st_size>MAX_INPUT:
@@ -238,7 +248,7 @@ class Store:
         ref=ArtifactRef.model_validate(ref.document()) if isinstance(ref,ArtifactRef) else self.ref(ref)
         return decode(ref,self.read_blob(ref.digest,ref.size))
 
-    def save(self,wf,layout=None,expected_revision=None):
+    def save(self,wf,layout=None,expected_revision=None,*,_fault_hook=None):
         wf=Workflow.model_validate(wf.document())
         layout=Layout() if layout is None else Layout.model_validate(layout.document())
         if set(layout.node_positions)-{n.id for n in wf.nodes}:
@@ -250,8 +260,12 @@ class Store:
             parent=row[0] if row else None
             if parent!=expected_revision:
                 raise Conflict("stale revision: current="+str(parent))
+            if _fault_hook:_fault_hook("before_insert")
             c.execute("INSERT INTO revisions VALUES(?,?,?,?,?,?,?)",(revision,wf.graph_id,parent,wf.semantic_digest,sha(ld),wd,ld))
+            if _fault_hook:_fault_hook("after_insert")
             c.execute("INSERT INTO heads VALUES(?,?) ON CONFLICT(graph_id) DO UPDATE SET revision=excluded.revision",(wf.graph_id,revision))
+            if _fault_hook:_fault_hook("before_commit")
+        if _fault_hook:_fault_hook("after_commit")
         return self.revision(revision)
 
     def revision(self,revision):
