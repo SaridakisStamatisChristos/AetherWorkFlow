@@ -171,3 +171,6 @@ async function upload(path,file){if(!file)throw Error("Select local file");const
 $("bundle-review").onclick=()=>task(async()=>{reviewId=null;$("bundle-import").disabled=true;const v=await upload("/api/bundle/upload",$("bundle-file").files[0]);reviewId=v.review_id;$("bundle-review-result").textContent=JSON.stringify(v.verification,null,2);$("bundle-import").disabled=false});
 $("bundle-import").onclick=()=>task(async()=>{if(dirty&&!confirm("Open verified bundle as new draft?"))return;const v=await request("/api/bundle/import",{id:reviewId});setState(v.project);dirty=true;render();scheduleDraft();message("Verified bundle imported inertly; not executed")});
 $("source-ingest").onclick=()=>task(async()=>{const v=await upload("/api/source/upload",$("source-file").files[0]);let id="source",i=1;while(node(id))id="source_"+(++i);change(()=>state.nodes.push({id,operation_id:"artifact.source",version:"1",parameters_json:'{"ref":'+v.reference_json+'}'}));selectNode(id)});
+
+task(async()=>{const v=await request("/api/gallery");fill($("gallery"),v.map(x=>({value:x.id,label:x.id+" · "+x.title})))});
+$("gallery-open").onclick=()=>task(async()=>{if(dirty&&!confirm("Open another inert draft?"))return;setState(await request("/api/gallery/open",{id:$("gallery").value}));dirty=true;render();scheduleDraft();message("Gallery opened; not executed")});

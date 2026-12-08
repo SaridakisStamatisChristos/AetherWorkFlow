@@ -48,6 +48,9 @@ class Workstation(ThreadingHTTPServer):
         if path=="/api/compare":
             v=ws.compare(q["actual"][0],q["reference"][0],atol=float(q.get("atol",["0"])[0]),rtol=float(q.get("rtol",["0"])[0]))
             return {"status":v["status"],"environment_equal":v["environment_equal"],"exact_json":_json(v).decode()}
+        if path=="/api/gallery":
+            from .gallery import listing
+            return listing()
         if path=="/api/drafts":return self.drafts.list()
         if path=="/api/draft":return self.drafts.read(q["id"][0])
         if path=="/api/session":return {"token":self.token}
@@ -65,6 +68,10 @@ class Workstation(ThreadingHTTPServer):
         raise LookupError("unknown endpoint")
     def post_api(self,path,data):
         ws=self.workspace
+        if path=="/api/gallery/open":
+            from .gallery import build
+            wf,layout=build(data["id"],ws.store)
+            return project(wf,layout)
         if path=="/api/draft":return self.drafts.save(data["id"],data["project"])
         if path=="/api/restore":return _revision(ws.restore(data["revision"],data["expected_revision"]))
         if path=="/api/bundle/import":
@@ -244,7 +251,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(raw)!=n:raise ValueError("truncated upload")
                 if u.path=="/api/source/upload":
                     from .contracts import Schema
-                    ref=self.server.workspace.store.put(raw,Schema(kind="raw"),origin="browser-upload")
+                    ref=self.server.workspace.store.put(raw,Schema(kind="raw",dtype="bytes"),origin="browser-upload")
                     self._data({"reference_json":canonical(ref.document()).decode()})
                 else:
                     from .bundles import verify_bundle
