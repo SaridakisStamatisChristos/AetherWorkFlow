@@ -2,7 +2,8 @@
 from dataclasses import dataclass
 from .contracts import Workflow,Layout,Node,Schema
 from .store import Store
-from .capabilities import diagnostic,operation_inventory
+from .capabilities import diagnostic
+from .registry import inventory as operation_inventory,resolve,invoke,Value
 from .canonical import load,canonical
 
 @dataclass(frozen=True)
@@ -16,17 +17,14 @@ class Revision:
 
 def validate(wf):
     wf=Workflow.model_validate(wf.document())
-    known={x["id"] for x in operation_inventory()}
     issues=[]
     ids={n.id for n in wf.nodes}
     for n in wf.nodes:
-        if n.operation_id not in known:
-            issues.append({"code":"unsupported_operation","path":f"nodes.{n.id}.operation_id","message":n.operation_id})
-        elif set(n.parameters)!={"value"} or type(n.parameters.get("value")) is not str:
-            issues.append({"code":"invalid_parameter","path":f"nodes.{n.id}.parameters","message":"diagnostic identity requires bounded text value"})
-        else:
-            try:diagnostic(n.parameters["value"])
-            except ValueError as exc:issues.append({"code":"invalid_parameter","path":f"nodes.{n.id}.parameters.value","message":str(exc)})
+        try:
+            resolve(n)
+        except ValueError as exc:
+            code="unsupported_operation" if n.operation_id not in {x["id"] for x in operation_inventory()} else "invalid_parameter"
+            issues.append({"code":code,"path":f"nodes.{n.id}."+("operation_id" if code=="unsupported_operation" else "parameters"),"message":str(exc)})
     for i,e in enumerate(wf.edges):
         if e.from_node not in ids or e.to_node not in ids:
             issues.append({"code":"missing_endpoint","path":f"edges.{i}","message":"unknown node"})
@@ -71,7 +69,10 @@ class Workspace:
             raise ValueError(str(issues))
         schema=Schema(kind="text",dtype="utf8")
         source=self.store.put(value,schema,"diagnostic-fixture")
-        result=self.store.put(diagnostic(self.store.read(source)),schema,"diagnostic-identity")
+        node=Node(id="identity",operation_id="diagnostic.identity")
+        ref,raw=invoke(node,{"value":Value(schema,self.store.read(source))})["value"]
+        from .artifacts import decode
+        result=self.store.put(decode(ref,raw),schema,"diagnostic-identity")
         return {"workflow":wf.document(),"input":source.document(),"output":result.document(),"value":self.store.read(result)}
 
 def load_workflow(path):

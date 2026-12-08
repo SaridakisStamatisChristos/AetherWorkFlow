@@ -15,7 +15,7 @@ def test_doctor(capsys):
     assert data["supported_python"]
     assert data["required_available"]
     assert not data["network_required_at_runtime"]
-    assert data["operations"][0]["id"] == "diagnostic.identity"
+    assert "diagnostic.identity" in {op["id"] for op in data["operations"]}
 
 def test_asset():
     assert importlib.resources.files("aetherworkflow").joinpath("static/index.html").is_file()

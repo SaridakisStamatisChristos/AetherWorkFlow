@@ -4,12 +4,12 @@ All gates start OPEN. A–F are mandatory, G–L prohibited until approval. Pack
 
 | Package | Contract | State | Evidence |
 |---|---|---|---|
-| A1 | Installable package and capability discovery | OPEN | No acceptance observed |
-| A2 | Strict workflow and port contracts | OPEN | No acceptance observed |
-| A3 | Typed artifact codecs and integrity | OPEN | No acceptance observed |
-| A4 | Durable revision and artifact store | OPEN | No acceptance observed |
-| A5 | Shared SDK, CLI and application service | OPEN | No acceptance observed |
-| B1 | Operation registry and parameter schemas | OPEN | No acceptance observed |
+| A1 | Installable package and capability discovery | IMPLEMENTED_UNVERIFIED | Scoped Ubuntu 3.12 CI success; full hard-clause/native evidence pending |
+| A2 | Strict workflow and port contracts | IMPLEMENTED_UNVERIFIED | Scoped Ubuntu 3.12 CI success; full hard-clause/native evidence pending |
+| A3 | Typed artifact codecs and integrity | IMPLEMENTED_UNVERIFIED | Scoped Ubuntu 3.12 CI success; full hard-clause/native evidence pending |
+| A4 | Durable revision and artifact store | IMPLEMENTED_UNVERIFIED | Scoped Ubuntu 3.12 CI success; full hard-clause/native evidence pending |
+| A5 | Shared SDK, CLI and application service | IMPLEMENTED_UNVERIFIED | Scoped Ubuntu 3.12 CI success; full hard-clause/native evidence pending |
+| B1 | Operation registry and parameter schemas | IMPLEMENTED_UNVERIFIED | Registry candidate; scoped CI pending |
 | B2 | Typed graph construction and connection validation | OPEN | No acceptance observed |
 | B3 | DAG compilation, cycles and target closure | OPEN | No acceptance observed |
 | B4 | Frozen plans, budgets and critical-path estimates | OPEN | No acceptance observed |

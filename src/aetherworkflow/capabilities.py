@@ -13,6 +13,11 @@ def diagnostic(value: str) -> str:
     return value
 
 def operation_inventory():
+    try:
+        from .registry import inventory
+        return inventory()
+    except ImportError:
+        pass
     return [{"id": "diagnostic.identity", "version": "1", "implementation_fingerprint": hashlib.sha256(diagnostic.__code__.co_code).hexdigest(), "input": "text", "output": "text"}]
 
 def doctor():
