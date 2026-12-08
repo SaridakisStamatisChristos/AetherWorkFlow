@@ -163,6 +163,8 @@ class GraphIndex:
                 raise GraphError([Diagnostic("invalid_target","targets","duplicate or unknown selected output")])
             seen.add(key)
             chosen.append(key)
+        if len(chosen)>1000:
+            raise GraphError([Diagnostic("target_limit","targets","too many selected outputs")])
         if not chosen:
             raise GraphError([Diagnostic("empty_target","targets","select at least one output")])
         closure=reach([n for n,p in chosen],self.predecessors)

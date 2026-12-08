@@ -10,10 +10,10 @@ All gates start OPEN. A–F are mandatory, G–L prohibited until approval. Pack
 | A4 | Durable revision and artifact store | IMPLEMENTED_UNVERIFIED | Scoped Ubuntu 3.12 CI success; full hard-clause/native evidence pending |
 | A5 | Shared SDK, CLI and application service | IMPLEMENTED_UNVERIFIED | Scoped Ubuntu 3.12 CI success; full hard-clause/native evidence pending |
 | B1 | Operation registry and parameter schemas | IMPLEMENTED_UNVERIFIED | Registry candidate; scoped CI pending |
-| B2 | Typed graph construction and connection validation | OPEN | No acceptance observed |
-| B3 | DAG compilation, cycles and target closure | OPEN | No acceptance observed |
-| B4 | Frozen plans, budgets and critical-path estimates | OPEN | No acceptance observed |
-| B5 | Graph planner and independent oracle gate | OPEN | No acceptance observed |
+| B2 | Typed graph construction and connection validation | IMPLEMENTED_UNVERIFIED | Compiler/registry increment committed; full gate evidence pending |
+| B3 | DAG compilation, cycles and target closure | IMPLEMENTED_UNVERIFIED | Compiler/registry increment committed; full gate evidence pending |
+| B4 | Frozen plans, budgets and critical-path estimates | IMPLEMENTED_UNVERIFIED | Compiler/registry increment committed; full gate evidence pending |
+| B5 | Graph planner and independent oracle gate | IMPLEMENTED_UNVERIFIED | Compiler/registry increment committed; full gate evidence pending |
 | C1 | Sequential reference executor and run ledger | OPEN | No acceptance observed |
 | C2 | Bounded parallel CPU worker supervision | OPEN | No acceptance observed |
 | C3 | Cancellation, timeouts, retries and failure propagation | OPEN | No acceptance observed |

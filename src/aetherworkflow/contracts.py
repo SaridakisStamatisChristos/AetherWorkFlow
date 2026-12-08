@@ -134,3 +134,7 @@ class Layout(Contract):
             raise ValueError("position must have two coordinates")
         canonical(self.document())
         return self
+
+
+def schema_equal(a,b):
+    return canonical(a.document())==canonical(b.document())

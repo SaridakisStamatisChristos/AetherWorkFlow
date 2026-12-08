@@ -1,3 +1,4 @@
-# Checkpoint: Campaign A candidate
 
-Branch feature/workflow-core; initial main 3772625c7237b045299b9076996d3de70124dba8. Specification committed at 1a43e90d3f299cf12d782bfb0b648e2e344f8cf7; Git blob a609c6b134bdda18029d4045c1e85af3033ac0e2 exactly matches uploaded specification. SHA-256 9c207a199b655a4dbdbf23f9198561688ef86b0c008ff6fbfa12d9ebbbcc43d4. A1 scoped run 48123264773 success (3 tests); A2 run 48123471095 success; A3 run 48123689541 success; A4 run 48123973563 pending observation; A5 shared SDK/CLI candidate. A1–A5 IMPLEMENTED_UNVERIFIED pending full clause evidence/native F5. B1 next. G–L remain OPEN. No merge or tag. Direct git runtime unavailable, GitHub connector used. OmO native fallback, no exposed runtime; no independent plugin execution claimed.
+# Checkpoint: Campaign B candidate
+
+Branch feature/workflow-core, main bootstrap 3772625c7237b045299b9076996d3de70124dba8. Specification byte-identical Git blob a609c6b134bdda18029d4045c1e85af3033ac0e2. A1–A5 scoped green (23 tests at A5), B1–B3 scoped green; B4 run 48125917689 last observed in progress, B5 candidate. Full hard acceptance not yet closed; native matrix deferred F5. Next C1 sequential executor and atomic run ledger. Preserve G–L OPEN, no merge/tag. See docs/evidence/SCOPED_CI.md.

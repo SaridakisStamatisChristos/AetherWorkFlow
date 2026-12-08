@@ -2,7 +2,7 @@
 from typing import Any,Literal
 import numpy as np
 from pydantic import Field,model_validator
-from .contracts import Schema,Axis
+from .contracts import Schema,Axis,schema_equal
 from .canonical import canonical
 from .units import conversion,validate_unit,validate_schema
 from .registry import Params,Value,PortRule,OperationSpec,ARRAY_PORT,Empty
@@ -103,9 +103,12 @@ def align(p,i,seed):
 
 def binary_schema(p,i):
     a,b=i.get("left"),i.get("right")
-    if a is not None and b is not None and a!=b:
+    if a is not None and b is not None and not schema_equal(a,b):
         raise ValueError("exact dtype, shape, units, axes and metadata required; no implicit conversion or broadcasting")
-    return {"values":a if a is not None else b}
+    s=a if a is not None else b
+    if s is not None and s.quantity_kind=="absolute_temperature":
+        raise ValueError("addition of absolute temperatures is not admitted")
+    return {"values":s}
 def add(p,i,seed):
     a,b=i["left"],i["right"]
     if a.schema.dtype=="int64":

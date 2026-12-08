@@ -6,7 +6,7 @@ from typing import Callable, Any, Literal
 import inspect
 import numpy as np
 from pydantic import Field,model_validator
-from .contracts import Contract,Schema,Axis,Node,ArtifactRef
+from .contracts import Contract,Schema,Axis,Node,ArtifactRef,schema_equal
 from .canonical import canonical,digest,sha
 from .units import validate_schema,validate_unit
 from .artifacts import encode,decode
@@ -124,6 +124,8 @@ def _linspace(p,inputs,seed):
 def _schema_scale(p,inputs):
     s=inputs.get("values")
     if s is not None:
+        if s.quantity_kind=="absolute_temperature" and p.factor!=1:
+            raise ValueError("scaling absolute temperature not admitted")
         if s.dtype=="int64" and type(p.factor) is not int:
             raise ValueError("integer scaling requires integer factor")
         if s.dtype=="float64" and type(p.factor) is int and abs(p.factor)>2**53:
@@ -184,7 +186,8 @@ def build_registry(specs):
     return MappingProxyType(registry)
 
 from .transforms import TRANSFORMS
-REGISTRY=build_registry(CORE+TRANSFORMS)
+from .aggregation import AGGREGATIONS
+REGISTRY=build_registry(CORE+TRANSFORMS+AGGREGATIONS)
 
 def resolve(node):
     spec=REGISTRY.get(node.operation_id)
@@ -222,7 +225,7 @@ def infer_outputs(spec,params,inputs,*,complete=False):
 def _value_bytes(v):
     if v.reference is None and v.raw is None:
         return encode(v.data,v.schema)
-    if v.reference is None or v.raw is None or v.reference.schema_!=v.schema:
+    if v.reference is None or v.raw is None or not schema_equal(v.reference.schema_,v.schema):
         raise ValueError("inconsistent exact artifact value")
     decode(v.reference,v.raw)
     return v.reference,v.raw
@@ -246,7 +249,7 @@ def invoke_spec(spec,params,inputs,seed=None):
         if not isinstance(v,Value):
             raise ValueError("invalid operation result")
         p.accept(v.schema)
-        if expected[p.name] is not None and expected[p.name]!=v.schema:
+        if expected[p.name] is not None and not schema_equal(expected[p.name],v.schema):
             raise ValueError("output schema mismatch")
         result[p.name]=_value_bytes(v)
     return result

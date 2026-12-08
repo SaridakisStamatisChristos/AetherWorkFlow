@@ -36,6 +36,11 @@ class Workspace:
     def compile(self,revision,targets=None,*,settings=None,root_seed=None):
         from .planner import compile_revision
         return compile_revision(self.store,revision,targets,settings=settings,root_seed=root_seed)
+    def graph_preview(self,wf):
+        g=GraphIndex(wf)
+        return {"diagnostics":[d.document() for d in g.structural+g.incomplete],
+                "order":g.order,"edges":[e.document() for e in g.workflow.edges],
+                "outputs":{n:{p:(s.document() if s is not None else None) for (a,p),s in g.output_schemas.items() if a==n} for n in g.nodes}}
     def operations(self):
         return operation_inventory()
     def read(self,ref):

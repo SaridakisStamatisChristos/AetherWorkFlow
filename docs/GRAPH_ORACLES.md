@@ -1,0 +1,3 @@
+# Graph oracle suite
+
+The B5 suite exhaustively enumerates all 4096 directed simple graphs on four labeled vertices and independently tests every permutation as an ordering witness. The production Kahn traversal must agree on both cycle rejection and lexicographically minimal admissible order; exactly 543 DAGs are expected. Random typed DAGs use independent iterative edge closure and positional checks. Reversed order and removed ancestors are deliberate falsifiers. The bounded 1000-node/5000-port-edge typed compile uses explicit six-input scalar sum, not a bypass of production validation. Plan identity is compared across actual fresh CLI subprocesses. See scoped CI evidence; full native qualification remains F5.
