@@ -17,6 +17,7 @@ from .store import _safe,IntegrityError
 from .worker import worker_entry,THREAD_VARIABLES
 from .requests import marker
 from .errors import ResourceRefused
+from .cache import key_for,lookup
 
 _ENV_LOCK=threading.Lock()
 
@@ -30,6 +31,8 @@ class Active:
     start: float
     message: dict|None=None
     pipe_done: bool=False
+    cache_key: str|None=None
+    repair: bool=False
 
 def _launch(store,ctx,n,refs,seed,a,target):
     stage=_safe(store.staging/a.id)
@@ -97,8 +100,6 @@ def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
     with store.owner():
         plan=verify_plan(store,plan)
         ctx=Context(plan);ledger=RunLedger(store)
-        if ctx.settings.cache!="off":
-            raise ValueError("cache scheduler not yet implemented; use cache=off")
         run=ledger.create(plan,"spawn")
         if _on_run is not None:_on_run(run)
         states={n:"pending" for n in plan.order}
@@ -158,12 +159,33 @@ def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
                     try:
                         refs=ctx.inputs(store,ledger,run,n)
                         seed=ctx.seed(n)
+                        key=key_for(ctx.nodes[n],refs,seed,plan.body) if ctx.settings.cache!="off" else None
+                        repair=False
+                        if key is not None:
+                            with store.connection() as c:
+                                already=c.execute("SELECT COUNT(*) FROM attempts WHERE run_id=? AND node_id=?",(run,n)).fetchone()[0]
+                            if not already:
+                                decision,hit,reason=lookup(store,ledger,run,n,ctx.nodes[n],refs,seed,key)
+                                if decision=="hit":
+                                    cached,origin=hit
+                                    ledger.cache_hit(run,ctx.nodes[n],refs,seed,cached,origin)
+                                    terminal(n,"cached");continue
+                                ledger.cache_decision(run,n,decision,key,reason)
+                                if decision=="quarantined":
+                                    if ctx.settings.cache!="repair":raise IntegrityError("cache entry quarantined: "+str(reason))
+                                    repair=True
+                            else:
+                                ledger.cache_decision(run,n,"retry_bypass",key)
+                        else:
+                            ledger.cache_decision(run,n,"off" if ctx.settings.cache=="off" else "ineligible")
                         a=ledger.begin_attempt(run,n,refs,seed,ctx.settings.attempt_cap)
                     except Exception as exc:
                         state="resource_refused" if isinstance(exc,ResourceRefused) else "failed"
                         ledger.terminal_without_attempt(run,n,state,bounded_error(exc));terminal(n,state);continue
                     states[n]="running"
-                    try:active[n]=_launch(store,ctx,n,refs,seed,a,_worker_target)
+                    try:
+                        active[n]=_launch(store,ctx,n,refs,seed,a,_worker_target)
+                        active[n].cache_key=key;active[n].repair=repair
                     except Exception as exc:
                         if not retry_or_fail(n,a,bounded_error(exc),0.0,{},isinstance(exc,OSError)):terminal(n,"failed")
                 if not active:break
@@ -193,7 +215,7 @@ def run_parallel(store,plan,*,_worker_target=worker_entry,_on_run=None):
                                     raise IntegrityError("worker result identity mismatch")
                                 if msg.get("ok") is True:
                                     outputs=_stage_outputs(a,msg)
-                                    ledger.complete(a.attempt,ctx.nodes[n],a.refs,outputs,elapsed,meta)
+                                    ledger.complete(a.attempt,ctx.nodes[n],a.refs,outputs,elapsed,meta,cache_key=a.cache_key,repair=a.repair)
                                     state="succeeded"
                                 else:
                                     state="resource_refused" if msg.get("category")=="resource" else "failed"

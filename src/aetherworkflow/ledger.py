@@ -132,7 +132,7 @@ class RunLedger:
         if not r or r["attempt_status"]!="running" or r["node_state"]!="running" or r["run_status"]!="running" or r["cancel_requested"] or r["attempt_epoch"]!=a.epoch or r["run_epoch"]!=a.epoch or r["lease"]!=a.lease:
             raise IntegrityError("stale or inactive attempt")
 
-    def complete(self,a,node,inputs,outputs,elapsed,worker_meta=None):
+    def complete(self,a,node,inputs,outputs,elapsed,worker_meta=None,*,cache_key=None,repair=False):
         spec,p=resolve(node)
         expected=infer_outputs(spec,p,{k:v.schema_ for k,v in inputs.items()},complete=True)
         if set(outputs)!=set(expected):
@@ -148,7 +148,10 @@ class RunLedger:
             decode(ref,raw)
             checked[port.name]=(ref,raw)
         # All outputs validated before any publish. Blob-only crash orphans are harmless.
-        for ref,raw in checked.values():self.store.publish(ref,raw)
+        repairs=[]
+        for ref,raw in checked.values():
+            info=self.store.publish(ref,raw,repair=repair)
+            if info is not None:repairs.append(info)
         refs={k:v[0] for k,v in checked.items()}
         with self.store.transaction() as c:
             self._active(c,a)
@@ -157,6 +160,11 @@ class RunLedger:
             for port,ref in refs.items():self.store.register(c,ref,f"run:{a.run_id}:{a.node}:{a.id}:{port}")
             c.execute("UPDATE logical_nodes SET state='succeeded',outputs=?,diagnostic=NULL WHERE run_id=? AND node_id=?",(canonical(_doc(refs)),a.run_id,a.node))
             c.execute("UPDATE attempts SET status='succeeded',finished=?,elapsed=?,worker_meta=? WHERE id=?",(now(),elapsed,canonical(worker_meta or {}),a.id))
+            if cache_key is not None:
+                from .cache import publish_entry
+                disposition=publish_entry(c,cache_key,refs,a,now())
+                self._event(c,a.run_id,"cache_"+disposition,a.node,a.id,{"key":cache_key})
+            for info in repairs:self._event(c,a.run_id,"artifact_repaired",a.node,a.id,info)
             self._event(c,a.run_id,"attempt_succeeded",a.node,a.id,{"state":"succeeded","outputs":{k:v.semantic_digest for k,v in refs.items()},"elapsed":elapsed})
         return refs
 
@@ -169,6 +177,23 @@ class RunLedger:
             c.execute("UPDATE attempts SET status=?,finished=?,elapsed=?,diagnostic=?,worker_meta=? WHERE id=?",(state,now(),elapsed,diagnostic,canonical(worker_meta or {}),a.id))
             c.execute("UPDATE logical_nodes SET state=?,diagnostic=?,outputs=? WHERE run_id=? AND node_id=?",(state,diagnostic,b"{}",a.run_id,a.node))
             self._event(c,a.run_id,"attempt_"+state,a.node,a.id,{"state":state,"diagnostic":diagnostic,"elapsed":elapsed})
+
+    def cache_decision(self,run,node,decision,key=None,diagnostic=None):
+        with self.store.transaction() as c:
+            self._event(c,run,"cache_"+decision,node,payload={"key":key,"diagnostic":diagnostic})
+
+    def cache_hit(self,run,node,inputs,seed,refs,origin):
+        from .cache import verify_outputs
+        verify_outputs(self.store,node,inputs,refs)
+        with self.store.transaction() as c:
+            r=c.execute("SELECT status,cancel_requested FROM runs WHERE id=?",(run,)).fetchone()
+            if not r or r["status"]!="running" or r["cancel_requested"]:raise IntegrityError("run not accepting cache publication")
+            if c.execute("SELECT COUNT(*) FROM attempts WHERE run_id=? AND node_id=?",(run,node.id)).fetchone()[0]:
+                raise IntegrityError("cache reuse after attempt not admitted")
+            for port,ref in refs.items():self.store.register(c,ref,f"cache:{run}:{node.id}:{port}")
+            cur=c.execute("UPDATE logical_nodes SET state='cached',inputs=?,outputs=?,seed=?,cache_origin=?,diagnostic=NULL WHERE run_id=? AND node_id=? AND state='ready'",(canonical(_doc(inputs)),canonical(_doc(refs)),None if seed is None else canonical(seed),canonical(origin),run,node.id))
+            if cur.rowcount!=1:raise IntegrityError("invalid cached transition")
+            self._event(c,run,"node_cached",node.id,payload={"state":"cached","origin":origin,"outputs":{k:r.semantic_digest for k,r in refs.items()}})
 
     def can_retry(self,run,node,retries,cap):
         with self.store.connection() as c:

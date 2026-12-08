@@ -55,7 +55,7 @@ def main(argv=None):
                     with ws.store.connection() as c:
                         row=c.execute("SELECT revision FROM heads WHERE graph_id=?",(wf.graph_id,)).fetchone()
                     rev=ws.save(wf,expected_revision=row[0] if row else None)
-                    plan=ws.compile(rev.id,targets,settings=Settings(workers=args.workers,cache="off"),root_seed=args.seed)
+                    plan=ws.compile(rev.id,targets,settings=Settings(workers=args.workers,cache="off" if args.no_cache else "on"),root_seed=args.seed)
                     result=ws.run(plan).document()
                     code=0 if result["status"]=="succeeded" else (4 if result["status"] in ("cancelled","interrupted") else 3)
                 elif args.command=="plan":

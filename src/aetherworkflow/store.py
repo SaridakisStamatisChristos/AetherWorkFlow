@@ -58,11 +58,11 @@ class Store:
         if initialize:
             self.root.mkdir(parents=True,exist_ok=True)
             with self.owner():
-                for p in (self.blobs,self.staging,self.root/"backup",self.root/"exports",self.root/"requests"):
+                for p in (self.blobs,self.staging,self.root/"backup",self.root/"exports",self.root/"requests",self.root/"quarantine"):
                     _safe(p).mkdir(parents=True,exist_ok=True)
                 with self.connection() as c:
                     v=c.execute("PRAGMA user_version").fetchone()[0]
-                    if v not in (0,1,2,3):
+                    if v not in (0,1,2,3,4):
                         raise IntegrityError("unsupported database schema")
                     c.executescript("""
                     BEGIN IMMEDIATE;
@@ -78,6 +78,8 @@ class Store:
                     if "worker_meta" not in {r[1] for r in c.execute("PRAGMA table_info(attempts)")}:
                         c.execute("ALTER TABLE attempts ADD COLUMN worker_meta BLOB")
                     c.execute("PRAGMA user_version=3");c.commit()
+                    from .cache import SCHEMA_SQL as CACHE_SQL
+                    c.executescript("BEGIN IMMEDIATE;"+CACHE_SQL+"PRAGMA user_version=4; COMMIT;")
         elif not _safe(self.db).is_file():
             raise IntegrityError("project database missing")
 
@@ -145,23 +147,39 @@ class Store:
             raise IntegrityError("artifact hash mismatch")
         return b
 
-    def publish(self,ref,raw):
+    def publish(self,ref,raw,*,repair=False):
         if not self._owner:
             raise BusyError("publication requires controller ownership")
         decode(ref,raw)
         p=_safe(self.blobs/ref.digest)
+        bad=None
         if p.exists():
-            self.read_blob(ref.digest,ref.size)
-            return
-        total=sum(_safe(q).stat().st_size for q in self.blobs.iterdir() if q.is_file())
+            try:
+                self.read_blob(ref.digest,ref.size)
+                return None
+            except IntegrityError:
+                if not repair:raise
+                if p.stat().st_size>MAX_ARTIFACT:
+                    raise ResourceRefused("corrupt artifact too large to retain safely")
+                with p.open("rb") as f:bad=f.read(MAX_ARTIFACT+1)
+                if len(bad)>MAX_ARTIFACT:raise ResourceRefused("corrupt artifact retention limit")
+        total=sum(_safe(q).stat().st_size for directory in (self.blobs,self.root/"quarantine") for q in directory.iterdir() if q.is_file())
         if total+ref.size>self.quota:
             raise ResourceRefused("project artifact quota exceeded")
+        repair_info=None
+        if bad is not None:
+            q=_safe(self.root/"quarantine"/(uuid.uuid4().hex+"-"+ref.digest+".corrupt"))
+            with q.open("xb") as f:
+                f.write(bad);f.flush();os.fsync(f.fileno())
+            _syncdir(q.parent)
+            repair_info={"raw_digest":ref.digest,"corrupt_sha256":sha(bad),"retained":q.name,"size":len(bad)}
         fd,temp=tempfile.mkstemp(prefix="blob-",dir=_safe(self.staging))
         try:
             with os.fdopen(fd,"wb") as f:
                 f.write(raw);f.flush();os.fsync(f.fileno())
             os.replace(temp,p)
             _syncdir(self.blobs)
+            return repair_info
         finally:
             if os.path.exists(temp):
                 os.unlink(temp)
