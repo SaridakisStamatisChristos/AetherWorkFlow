@@ -2,7 +2,7 @@
 
 Independent, local-first scientific workflow workstation. Construct, validate, execute, inspect, compare and reproduce typed scientific DAGs on ordinary CPU hardware.
 
-**Development branch:** A–F implementation candidate. Release qualification is governed by the [requirement register](docs/REQUIREMENTS.md); G–L remain unstarted. No sibling repository is required.
+**Version 0.1.0 — mandatory A–F qualified.** All 30 acceptance gates verified; [668/668 native test executions passed](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48182200528) on Windows and Ubuntu, Python 3.11 and 3.12. See the [release record](RELEASE.md) and [requirement register](docs/REQUIREMENTS.md). G–L remain unstarted. No sibling repository is required.
 
 ![Actual native browser editor](docs/evidence/f4/test_real_editor0-editor.png)
 
