@@ -1,0 +1,7 @@
+# Consolidated closure failure history
+
+Baseline: 6183ba26abf2fe345820fd1260bd5d5f40a3af4c, [48159466365](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48159466365), 596/596; 19/30 strict gates.
+
+Initial consolidated candidate: 070e26326d2c850be5aef770558e06400c817114, [48180428055](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48180428055). Actual installed Ubuntu wheel test report: 166 passed, 1 failed, 0 skipped, 281.61 s. Failure: test_final_browser_closure.py::test_keyboard_edit_corruption_and_prior_evidence expected scalar 42 in the text-output pre element rather than the typed scalar table. All new core fixtures and the first two new native browser tests passed. The assertion was redirected to the actual exact scalar row, not relaxed. Repaired implementation also clears stale artifact rows/schema/image/lineage on failed verification, fences stale poll results, supports explicit nonsemantic node display-label rename via exact server-side metadata, and tests preserving an int64-sized annotation. Repaired scoped candidate: d703d967c509145edb54493d28a2939660bc91a3. Permission-denied test injects OS PermissionError at the actual mkdir boundary; it is not an OS ACL qualification claim.
+
+Initial failed artifact: [16227885966](https://github.com/SaridakisStamatisChristos/AetherWorkFlow/actions/runs/48180428055/artifacts/16227885966); uploaded ZIP SHA-256 fb27a9d15003c60c949b3a69fb65819ee1eabcceb290727e9dcace6a80acd0c5, runner-reported. Historical red evidence is retained.

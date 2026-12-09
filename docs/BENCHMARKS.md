@@ -1,0 +1,3 @@
+# Benchmarks
+
+All eight W1–W8 workloads, one warmup, three measured repetitions, parity checks and raw vectors are implemented. The scoped profile retains full W1, W4 and W6 and explicitly reduces W2/W3/W5/W7/W8 graph sizes to keep hosted spawn cost bounded; target profile retains original scales. F1 initial cumulative run measured 206.11 seconds. This is a scale concession, not target-scale evidence. Run python scripts/benchmark.py --out evidence --sha EXACT_SHA --profile target for original sizes. Report parent lifetime peak RSS, per-attempt child peak, child CPU and wall, attempts and cache reuse separately. No speedup claim before actual evidence.

@@ -1,0 +1,3 @@
+# Storage boundary
+
+SQLite uses explicit transactions and a single controller root lock (flock on POSIX, byte-range msvcrt on Windows). Revisions preserve parent and graph/layout digests; compare-and-swap prevents stale editor overwrite. Raw artifact bytes are staged, fsynced and atomically published before reference transaction. A rollback may leave an orphan, never a successful reference to unpublished bytes. Raw imports preserve exact bytes and record origin. Duplicate bytes share storage while origins remain separate. No deletion/GC is implicit. Backup uses SQLite backup API; this initial backup covers DB, not a standalone full project snapshot. Native Windows lock/path behavior and real controller crash tests remain pending.

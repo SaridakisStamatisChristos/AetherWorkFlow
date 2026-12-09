@@ -1,0 +1,3 @@
+# Initial canonical contracts
+
+JSON is strict UTF-8, duplicate-key rejecting, finite, bounded to 2 MiB and checked for depth/items. Canonical encoding is sorted keys, compact separators, UTF-8 without Unicode normalization; Python JSON float encoding preserves -0.0 and distinguishes integer and floating representations. Lists retain order except node/edge/target declarations which are normalized for graph identity. Graph metadata and layout do not affect semantic identity. The frozen Pydantic objects are shallow; durable execution must freeze serialized validated snapshots rather than trust mutable nested lists/dicts. Numeric null masks are not yet supported; such arrays are rejected. Registry compatibility and exact parameter validation are B1/B2 work.

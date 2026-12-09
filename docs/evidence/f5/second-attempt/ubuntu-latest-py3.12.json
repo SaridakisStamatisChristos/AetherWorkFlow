@@ -1,0 +1,274 @@
+{
+  "commands": [
+    {
+      "argv": [
+        "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+        "-m",
+        "build",
+        "--sdist",
+        "--wheel",
+        "--outdir",
+        "/home/runner/work/_temp/awq-503yavks/dist"
+      ],
+      "cwd": "/home/runner/work/AetherWorkFlow/AetherWorkFlow",
+      "elapsed_seconds": 3.448279997,
+      "exit_code": 0,
+      "phase": "acquisition"
+    },
+    {
+      "argv": [
+        "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python",
+        "-m",
+        "pip",
+        "download",
+        "--only-binary=:all:",
+        "--dest",
+        "/home/runner/work/_temp/awq-503yavks/wheels",
+        "/home/runner/work/_temp/awq-503yavks/dist/aetherworkflow-0.1.0-py3-none-any.whl",
+        "pytest>=8,<10",
+        "playwright>=1.45,<2"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks",
+      "elapsed_seconds": 5.5403189049999995,
+      "exit_code": 0,
+      "phase": "acquisition"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-m",
+        "pip",
+        "install",
+        "--no-index",
+        "--find-links",
+        "/home/runner/work/_temp/awq-503yavks/wheels",
+        "/home/runner/work/_temp/awq-503yavks/dist/aetherworkflow-0.1.0-py3-none-any.whl",
+        "pytest>=8,<10",
+        "playwright>=1.45,<2"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks",
+      "elapsed_seconds": 15.897293789999999,
+      "exit_code": 0,
+      "phase": "offline_install"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-m",
+        "pip",
+        "check"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks",
+      "elapsed_seconds": 0.3025586229999959,
+      "exit_code": 0,
+      "phase": "offline_install"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-m",
+        "pip",
+        "freeze",
+        "--all"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks",
+      "elapsed_seconds": 0.2599797709999976,
+      "exit_code": 0,
+      "phase": "offline_install"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "/home/runner/work/AetherWorkFlow/AetherWorkFlow/scripts/license_inventory.py",
+        "/home/runner/work/AetherWorkFlow/AetherWorkFlow/qualification-evidence/license-inventory.json"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks",
+      "elapsed_seconds": 0.4425830799999986,
+      "exit_code": 0,
+      "phase": "offline_install"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-m",
+        "playwright",
+        "install",
+        "chromium",
+        "--only-shell",
+        "--with-deps"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks",
+      "elapsed_seconds": 25.239547187,
+      "exit_code": 0,
+      "phase": "acquisition"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-c",
+        "import aetherworkflow,sys,pathlib; p=pathlib.Path(aetherworkflow.__file__).resolve(); assert p.is_relative_to(pathlib.Path(sys.prefix).resolve()); print(p)"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks/suite",
+      "elapsed_seconds": 0.07439411500000404,
+      "exit_code": 0,
+      "phase": "guarded_runtime"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-m",
+        "aetherworkflow.cli",
+        "doctor"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks/suite",
+      "elapsed_seconds": 0.7609284109999948,
+      "exit_code": 0,
+      "phase": "guarded_runtime"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-m",
+        "aetherworkflow.cli",
+        "schemas"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks/suite",
+      "elapsed_seconds": 0.7464772719999928,
+      "exit_code": 0,
+      "phase": "guarded_runtime"
+    },
+    {
+      "argv": [
+        "/home/runner/work/_temp/awq-503yavks/venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--durations=12",
+        "--junitxml",
+        "/home/runner/work/AetherWorkFlow/AetherWorkFlow/qualification-evidence/tests.xml",
+        "--basetemp",
+        "/home/runner/work/_temp/awq-503yavks/test-temp",
+        "tests"
+      ],
+      "cwd": "/home/runner/work/_temp/awq-503yavks/suite",
+      "elapsed_seconds": 236.805041144,
+      "exit_code": 0,
+      "phase": "guarded_runtime"
+    }
+  ],
+  "files": {
+    "aetherworkflow-0.1.0-py3-none-any.whl": "843a110e0595c2fa35aea3be645b3d6c9a82fa06ce3592a32cc511c703f0747b",
+    "aetherworkflow-0.1.0.tar.gz": "98145e49ff757fa5072a2e60199caf1119b7eb90fc38d03754a98504f1a43bab",
+    "doctor.json": "846691f18668f9a14fc7aa2f2dfe5a4b297a14b1dd3f5c8023267b38ebabd247",
+    "license-inventory.json": "e746ea3729dc99eee376b153b85236e73b3ec28cd6e25a9d36c3785b6c17f12a",
+    "resolved.txt": "cf504af1c8219b739001ac20400b5d962a481f6679cf90d65cd5763f28e7a22e",
+    "schemas.json": "3c3e16f7730d656c1e97641b1ae7f0168c63309c53a4fde2ba8cef6965179922",
+    "screenshots/test_browser_table_cache_linea0-comparison.png": "50972317ca7986a83bc4a87c8b254d68f7f3a6c13465b36ab0ee2cd57737ff6a",
+    "screenshots/test_browser_table_cache_linea0-lineage.png": "a3776c013145c178880cd0d5782a6e8ad91bc2fce09ea6c89f8dd77707695dd0",
+    "screenshots/test_inert_malicious_text_and_0-mobile.png": "03ee4843b93ab6e1a7e7366d3beb02540a2f07f425ebdad7944eaa5fec6cbe4c",
+    "screenshots/test_real_cancellation_and_tim0-timeout.png": "94e4495cd3877077f0cc75dc51c20ca4315cbaea64ee0842dd4a73b957693a6c",
+    "screenshots/test_real_editor0-editor.png": "a17997920fcbeb058c0fcccdd58b65c74597c7a0c0c4571f1846457d0cfd01e3",
+    "screenshots/test_scientific_chart_and_fail0-failure.png": "502bb15338a1f3b3d73d35ead0471e6079d3d283e1491646d436b8eccb42e7e8",
+    "screenshots/test_scientific_chart_and_fail0-scientific.png": "6d5b3498e96cf73542fcc45fa888449bf5851bd166851f0c2422ea1ff2753cb1",
+    "screenshots/test_selected_run_and_reconnec0-success.png": "c1adb359cdab8978e49fc838f042eb72f417bf806668cf08469bc815d654167c",
+    "tests.xml": "120c6221811fc5969d092c85cff4e61342429978e42cdb9a42f969891ef87014"
+  },
+  "guard_scope": "Python socket methods and DNS in test/child interpreters; browser page request interception; not an OS air gap",
+  "logical_cpus": 4,
+  "machine": "x86_64",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "processor": "",
+  "python": "3.12.16 (main, Oct 26 2026, 02:48:44) [GCC 15.2.0]",
+  "resolved": [
+    "aetherworkflow @ file:///home/runner/work/_temp/awq-503yavks/dist/aetherworkflow-0.1.0-py3-none-any.whl#sha256=843a110e0595c2fa35aea3be645b3d6c9a82fa06ce3592a32cc511c703f0747b",
+    "annotated-types==0.8.0",
+    "contourpy==1.4.0",
+    "cycler==0.12.1",
+    "flexcache==0.3",
+    "flexparser==0.4",
+    "fonttools==4.69.1",
+    "greenlet==3.5.6",
+    "iniconfig==2.3.1",
+    "kiwisolver==1.5.1",
+    "matplotlib==3.11.2",
+    "networkx==3.7",
+    "numpy==2.5.5",
+    "packaging==26.4",
+    "pillow==12.3.0",
+    "Pint==0.26.2",
+    "pip==25.0.1",
+    "platformdirs==4.14.9",
+    "playwright==1.65.3",
+    "pluggy==1.7.0",
+    "pyarrow==23.0.1",
+    "pydantic==2.14.4",
+    "pydantic_core==2.50.5",
+    "Pygments==2.21.0",
+    "pyparsing==3.3.3",
+    "pytest==9.2.0",
+    "python-dateutil==4.0.0",
+    "scipy==1.18.1",
+    "typing-inspection==0.4.5",
+    "typing_extensions==4.16.0",
+    "tzdata==2026.6"
+  ],
+  "screenshots": {
+    "test_browser_table_cache_linea0-comparison.png": "50972317ca7986a83bc4a87c8b254d68f7f3a6c13465b36ab0ee2cd57737ff6a",
+    "test_browser_table_cache_linea0-lineage.png": "a3776c013145c178880cd0d5782a6e8ad91bc2fce09ea6c89f8dd77707695dd0",
+    "test_inert_malicious_text_and_0-mobile.png": "03ee4843b93ab6e1a7e7366d3beb02540a2f07f425ebdad7944eaa5fec6cbe4c",
+    "test_real_cancellation_and_tim0-timeout.png": "94e4495cd3877077f0cc75dc51c20ca4315cbaea64ee0842dd4a73b957693a6c",
+    "test_real_editor0-editor.png": "a17997920fcbeb058c0fcccdd58b65c74597c7a0c0c4571f1846457d0cfd01e3",
+    "test_scientific_chart_and_fail0-failure.png": "502bb15338a1f3b3d73d35ead0471e6079d3d283e1491646d436b8eccb42e7e8",
+    "test_scientific_chart_and_fail0-scientific.png": "6d5b3498e96cf73542fcc45fa888449bf5851bd166851f0c2422ea1ff2753cb1",
+    "test_selected_run_and_reconnec0-success.png": "c1adb359cdab8978e49fc838f042eb72f417bf806668cf08469bc815d654167c"
+  },
+  "sdist": {
+    "filename": "aetherworkflow-0.1.0.tar.gz",
+    "sha256": "98145e49ff757fa5072a2e60199caf1119b7eb90fc38d03754a98504f1a43bab"
+  },
+  "source_sha": "6353d0cca44cca17ecc5ebc3b1fe1c16200f4628",
+  "status": "passed",
+  "tests": {
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "tests": 129
+  },
+  "wheel": {
+    "bytes": 95304,
+    "filename": "aetherworkflow-0.1.0-py3-none-any.whl",
+    "sha256": "843a110e0595c2fa35aea3be645b3d6c9a82fa06ce3592a32cc511c703f0747b"
+  },
+  "wheelhouse": {
+    "aetherworkflow-0.1.0-py3-none-any.whl": "843a110e0595c2fa35aea3be645b3d6c9a82fa06ce3592a32cc511c703f0747b",
+    "annotated_types-0.8.0-py3-none-any.whl": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+    "contourpy-1.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": "875f42444c9cf48d56f724f2637e60d0f73b3b12c9041e1484580a233edf9591",
+    "cycler-0.12.1-py3-none-any.whl": "85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30",
+    "flexcache-0.3-py3-none-any.whl": "d43c9fea82336af6e0115e308d9d33a185390b8346a017564611f1466dcd2e32",
+    "flexparser-0.4-py3-none-any.whl": "3738b456192dcb3e15620f324c447721023c0293f6af9955b481e91d00179846",
+    "fonttools-4.69.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "b5d90b9fac1989a85661c3e4b2a9d482f98b62b7fdc817178f117a26e7329118",
+    "greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": "975736b002ed080d124cf81a79cb7e05cb26d6b3f5c7a7b651c0fcce70353aa1",
+    "iniconfig-2.3.1-py3-none-any.whl": "9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7",
+    "kiwisolver-1.5.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "34633ecf50d16187ab8e5528b7a2530f2feb4e23f300db4672538b51cfc5cd38",
+    "matplotlib-3.11.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "df4f7784aca81a94f254c0a2767d592ee25f407e488f5fa7203e51093fb6ca27",
+    "networkx-3.7-py3-none-any.whl": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0",
+    "numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": "704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507",
+    "packaging-26.4-py3-none-any.whl": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+    "pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": "78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91",
+    "pint-0.26.2-py3-none-any.whl": "c94124cdb19baa1a84bb65c8bb9a620a9636b9b9cd80f32f30ad7ff795ea2eb8",
+    "platformdirs-4.14.9-py3-none-any.whl": "d0d3a23e7ff282cfa94b77f5a22b81030dcb68ba0430f90c74f4bd8d090782ea",
+    "playwright-1.65.3-py3-none-manylinux1_x86_64.whl": "e1615b0858acfc20ca2b81bfdb74a0792a5e614889f296300d222446a55a77bf",
+    "pluggy-1.7.0-py3-none-any.whl": "7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec",
+    "pyarrow-23.0.1-cp312-cp312-manylinux_2_28_x86_64.whl": "813d99f31275919c383aab17f0f455a04f5a429c261cc411b1e9a8f5e4aaaa05",
+    "pydantic-2.14.4-py3-none-any.whl": "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc",
+    "pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": "470bbc2495367f60d3ca849a8039e4c164701d10637e7743f4427d92651bdb6d",
+    "pygments-2.21.0-py3-none-any.whl": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+    "pyparsing-3.3.3-py3-none-any.whl": "ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4",
+    "pytest-9.2.0-py3-none-any.whl": "07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588",
+    "python_dateutil-4.0.0-py3-none-any.whl": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c",
+    "scipy-1.18.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": "f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218",
+    "typing_extensions-4.16.0-py3-none-any.whl": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    "typing_inspection-0.4.5-py3-none-any.whl": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39",
+    "tzdata-2026.6-py2.py3-none-any.whl": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+  }
+}

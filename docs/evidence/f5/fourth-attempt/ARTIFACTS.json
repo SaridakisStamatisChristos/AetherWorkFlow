@@ -1,0 +1,139 @@
+{
+  "run": 48159466365,
+  "source_sha": "6183ba26abf2fe345820fd1260bd5d5f40a3af4c",
+  "fully_observed_green": true,
+  "jobs": [
+    {
+      "name": "native (ubuntu-latest, 3.11)",
+      "job": 147807758821,
+      "conclusion": "success",
+      "status": "passed",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 149
+      },
+      "wheel": "79e69d34ebc79510d02f7677a105a8d403ae99adfb82e761ae0ad73004e7dd63",
+      "failures": [],
+      "artifact": {
+        "id": 16214884000,
+        "name": "native-ubuntu-latest-py3.11-6183ba26abf2fe345820fd1260bd5d5f40a3af4c",
+        "size_in_bytes": 2485801,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214884000",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214884000/zip",
+        "expired": false,
+        "created_at": "2026-12-08T21:00:56Z",
+        "expires_at": "2027-01-07T21:00:55Z",
+        "updated_at": "2026-12-08T21:00:56Z",
+        "digest": "sha256:580b72def2c7eb532b84bab5fcc93e33f6119f95fa8bfe2d1bfe85b81ce09b48",
+        "workflow_run": {
+          "id": 48159466365,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "6183ba26abf2fe345820fd1260bd5d5f40a3af4c"
+        }
+      }
+    },
+    {
+      "name": "native (windows-latest, 3.12)",
+      "job": 147807759348,
+      "conclusion": "success",
+      "status": "passed",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 149
+      },
+      "wheel": "10bb74733f9d7da7b773c7c23debc5e7ce0e96821871e67443b68971cea2d2fd",
+      "failures": [],
+      "artifact": {
+        "id": 16214849223,
+        "name": "native-windows-latest-py3.12-6183ba26abf2fe345820fd1260bd5d5f40a3af4c",
+        "size_in_bytes": 1644802,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214849223",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214849223/zip",
+        "expired": false,
+        "created_at": "2026-12-08T21:02:22Z",
+        "expires_at": "2027-01-07T21:02:22Z",
+        "updated_at": "2026-12-08T21:02:22Z",
+        "digest": "sha256:447078acd3055630fb3ac906bcf164621a7407ca65dc5cbe39ec9863fdf9806e",
+        "workflow_run": {
+          "id": 48159466365,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "6183ba26abf2fe345820fd1260bd5d5f40a3af4c"
+        }
+      }
+    },
+    {
+      "name": "native (windows-latest, 3.11)",
+      "job": 147807759379,
+      "conclusion": "success",
+      "status": "passed",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 149
+      },
+      "wheel": "10bb74733f9d7da7b773c7c23debc5e7ce0e96821871e67443b68971cea2d2fd",
+      "failures": [],
+      "artifact": {
+        "id": 16216785824,
+        "name": "native-windows-latest-py3.11-6183ba26abf2fe345820fd1260bd5d5f40a3af4c",
+        "size_in_bytes": 1644467,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16216785824",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16216785824/zip",
+        "expired": false,
+        "created_at": "2026-12-08T21:03:30Z",
+        "expires_at": "2027-01-07T21:03:29Z",
+        "updated_at": "2026-12-08T21:03:30Z",
+        "digest": "sha256:9ad59eeffced6deaa06e0120c7ed403d23ac85a85ead41a990288d127af50cd7",
+        "workflow_run": {
+          "id": 48159466365,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "6183ba26abf2fe345820fd1260bd5d5f40a3af4c"
+        }
+      }
+    },
+    {
+      "name": "native (ubuntu-latest, 3.12)",
+      "job": 147807759619,
+      "conclusion": "success",
+      "status": "passed",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 149
+      },
+      "wheel": "1a63b64cc25478cfe6ea5336ee6d38c3649fe3129b4fa3f2f7e8d7d8bacd30a4",
+      "failures": [],
+      "artifact": {
+        "id": 16214744084,
+        "name": "native-ubuntu-latest-py3.12-6183ba26abf2fe345820fd1260bd5d5f40a3af4c",
+        "size_in_bytes": 2484616,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214744084",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214744084/zip",
+        "expired": false,
+        "created_at": "2026-12-08T21:00:27Z",
+        "expires_at": "2027-01-07T21:00:26Z",
+        "updated_at": "2026-12-08T21:00:27Z",
+        "digest": "sha256:e17264877fa4b89ad29542ca993b29f617fdb2e8dc4e0219dc94eb6fee29fd26",
+        "workflow_run": {
+          "id": 48159466365,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "6183ba26abf2fe345820fd1260bd5d5f40a3af4c"
+        }
+      }
+    }
+  ]
+}

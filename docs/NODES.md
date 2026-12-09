@@ -1,0 +1,3 @@
+# Reviewed operation registry
+
+Initial fixed IDs: diagnostic.identity, text.literal, scalar.literal, array.linspace, array.scale. Registry IDs and versions are resolved only against immutable package-local specs. Each declares exact parameter model, input/output names and kind/dtype rules, schema inference and implementation fingerprint from reviewed source files. A text identity accepts either the explicit value parameter or a connected text input, never both. Array scale preserves metadata and shape, checks integer overflow and rejects unrepresentable integer factors for float64. Explicit units and quantity kind must be declared together; admitted conventions are listed in units.py. No graph-supplied imports or executable expressions.

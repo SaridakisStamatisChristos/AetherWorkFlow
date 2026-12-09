@@ -1,0 +1,146 @@
+{
+  "run": 48158516385,
+  "source_sha": "4fc25e70ddf3896a171374e67e51dfd80ea96139",
+  "jobs": [
+    {
+      "name": "native (windows-latest, 3.11)",
+      "job": 147804372229,
+      "conclusion": "failure",
+      "status": "failed",
+      "tests": {
+        "errors": 0,
+        "failures": 1,
+        "skipped": 0,
+        "tests": 148
+      },
+      "wheel": "8a9988430c134d310f205ce5e79ed973c7daa49040efd9df756e85163d5572c5",
+      "failures": [
+        "FAILED tests/test_acceptance_closure.py::test_closed_contract_versions_and_ids[bool_version] - Failed: DID NOT RAISE ValueError"
+      ],
+      "artifact": {
+        "id": 16213448152,
+        "name": "native-windows-latest-py3.11-4fc25e70ddf3896a171374e67e51dfd80ea96139",
+        "size_in_bytes": 1653516,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16213448152",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16213448152/zip",
+        "expired": false,
+        "created_at": "2026-12-08T20:59:26Z",
+        "expires_at": "2027-01-07T20:59:25Z",
+        "updated_at": "2026-12-08T20:59:26Z",
+        "digest": "sha256:97b47907a3831c3e8692544a6171ca67f1dd953f6ae5d77619927126b44cc394",
+        "workflow_run": {
+          "id": 48158516385,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "4fc25e70ddf3896a171374e67e51dfd80ea96139"
+        }
+      }
+    },
+    {
+      "name": "native (ubuntu-latest, 3.12)",
+      "job": 147804372698,
+      "conclusion": "failure",
+      "status": "failed",
+      "tests": {
+        "errors": 0,
+        "failures": 1,
+        "skipped": 0,
+        "tests": 148
+      },
+      "wheel": "643c73b66003bc65e7b42512b439f5eb8dfe76acaff0284d097af554b9d225c0",
+      "failures": [
+        "FAILED tests/test_acceptance_closure.py::test_closed_contract_versions_and_ids[bool_version] - Failed: DID NOT RAISE ValueError"
+      ],
+      "artifact": {
+        "id": 16215055499,
+        "name": "native-ubuntu-latest-py3.12-4fc25e70ddf3896a171374e67e51dfd80ea96139",
+        "size_in_bytes": 2483103,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16215055499",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16215055499/zip",
+        "expired": false,
+        "created_at": "2026-12-08T20:56:29Z",
+        "expires_at": "2027-01-07T20:56:28Z",
+        "updated_at": "2026-12-08T20:56:29Z",
+        "digest": "sha256:e4c77b48b41110241193d3775461229e3ded6e195372de5ad95ef1b28e0c9d05",
+        "workflow_run": {
+          "id": 48158516385,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "4fc25e70ddf3896a171374e67e51dfd80ea96139"
+        }
+      }
+    },
+    {
+      "name": "native (ubuntu-latest, 3.11)",
+      "job": 147804372903,
+      "conclusion": "failure",
+      "status": "failed",
+      "tests": {
+        "errors": 0,
+        "failures": 1,
+        "skipped": 0,
+        "tests": 148
+      },
+      "wheel": "a00ff8437d5f33562a6a7df686defd77e6906422e2b5670ac5d0a5a44f4e0e11",
+      "failures": [
+        "FAILED tests/test_acceptance_closure.py::test_closed_contract_versions_and_ids[bool_version] - Failed: DID NOT RAISE ValueError"
+      ],
+      "artifact": {
+        "id": 16213263721,
+        "name": "native-ubuntu-latest-py3.11-4fc25e70ddf3896a171374e67e51dfd80ea96139",
+        "size_in_bytes": 2473336,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16213263721",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16213263721/zip",
+        "expired": false,
+        "created_at": "2026-12-08T20:54:48Z",
+        "expires_at": "2027-01-07T20:54:47Z",
+        "updated_at": "2026-12-08T20:54:48Z",
+        "digest": "sha256:0c3f4b39b1b9b47830cfa72b036cfedbe5770e6ec048e0c75488aab7690faedf",
+        "workflow_run": {
+          "id": 48158516385,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "4fc25e70ddf3896a171374e67e51dfd80ea96139"
+        }
+      }
+    },
+    {
+      "name": "native (windows-latest, 3.12)",
+      "job": 147804372935,
+      "conclusion": "failure",
+      "status": "failed",
+      "tests": {
+        "errors": 0,
+        "failures": 1,
+        "skipped": 0,
+        "tests": 148
+      },
+      "wheel": "d5a38cbcf0ddf3d69e690cc6bd7795e4695c4168608a0492cbbeb1f2479c2ef0",
+      "failures": [
+        "FAILED tests/test_acceptance_closure.py::test_closed_contract_versions_and_ids[bool_version] - Failed: DID NOT RAISE ValueError"
+      ],
+      "artifact": {
+        "id": 16214262640,
+        "name": "native-windows-latest-py3.12-4fc25e70ddf3896a171374e67e51dfd80ea96139",
+        "size_in_bytes": 1644143,
+        "url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214262640",
+        "archive_download_url": "https://api.github.com/repos/SaridakisStamatisChristos/AetherWorkFlow/actions/artifacts/16214262640/zip",
+        "expired": false,
+        "created_at": "2026-12-08T20:58:14Z",
+        "expires_at": "2027-01-07T20:58:14Z",
+        "updated_at": "2026-12-08T20:58:14Z",
+        "digest": "sha256:154b9c6685b4646d9f072f2e6e8a95d1ce648f2b4d6578a3eab655b737811a96",
+        "workflow_run": {
+          "id": 48158516385,
+          "repository_id": 1488826361,
+          "head_repository_id": 1488826361,
+          "head_branch": "feature/workflow-core",
+          "head_sha": "4fc25e70ddf3896a171374e67e51dfd80ea96139"
+        }
+      }
+    }
+  ]
+}
